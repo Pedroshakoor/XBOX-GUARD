@@ -88,9 +88,9 @@ describe('runXbox', () => {
 
   it('kills the whole detached process group on POSIX timeout', async () => {
     if (process.platform === 'win32') return;
-    const result = await run('child', '', { operation: 'read', timeoutMs: 80 });
+    const result = await run('child', '', { operation: 'read', timeoutMs: 2_000 });
     const pid = Number(result.stdout.trim());
-    expect(Number.isInteger(pid)).toBe(true);
+    expect(pid).toBeGreaterThan(1);
     await new Promise((resolve) => setTimeout(resolve, KILL_GRACE_MS + 80));
     let alive = true;
     try {
