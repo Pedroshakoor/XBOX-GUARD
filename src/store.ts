@@ -99,17 +99,30 @@ function windowsPrincipalMatches(candidate: string, owner: string): boolean {
   return candidateShort === ownerShort;
 }
 
+function parseWindowsIcaclsIdentities(stdout: string, path: string): string[] {
+  const identities: string[] = [];
+  const pathLower = path.toLowerCase();
+  const acePattern = /([^\r\n:]+):\(([^)]*)\)/g;
+  for (const line of stdout.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || /^Successfully processed/i.test(trimmed)) continue;
+    let rest = trimmed;
+    if (rest.toLowerCase().startsWith(pathLower)) rest = rest.slice(path.length).trimStart();
+    acePattern.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = acePattern.exec(rest)) !== null) {
+      const identity = match[1]!.trim();
+      if (identity) identities.push(identity);
+    }
+  }
+  return identities;
+}
+
 export function assertWindowsOwnerOnlyAcl(path: string): void {
   const owner = windowsWhoami();
   const result = spawnSync('icacls', [path], { encoding: 'utf8', windowsHide: true, shell: false });
   if (result.error || result.status !== 0) throw new Error(`Cannot verify Windows ACL on state path: ${path}`);
-  const identities: string[] = [];
-  for (const line of result.stdout.split(/\r?\n/)) {
-    const match = line.trim().match(/^(.+?):\([^)]*\)/);
-    if (!match) continue;
-    const identity = match[1]!.trim();
-    if (identity) identities.push(identity);
-  }
+  const identities = parseWindowsIcaclsIdentities(result.stdout, path);
   if (identities.length === 0) throw new Error(`Cannot verify Windows ACL on state path: ${path}`);
   const disallowed = identities.filter((identity) => !windowsPrincipalAllowed(identity, owner));
   if (disallowed.length) {
