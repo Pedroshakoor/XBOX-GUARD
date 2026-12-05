@@ -191,14 +191,26 @@ No GUI, no hosted service, no redistribution of the Xbox CLI, no bypass of Micro
 
 ## Publish checklist (maintainers, MAIN_PLAN §10)
 
-Human-operated steps; not executed as part of this doc write:
+Checked 2026-12-06. The GitHub release [v0.1.0](https://github.com/Pedroshakoor/XBOX-GUARD/releases/tag/v0.1.0) exists and includes the test report. `npm view sandbox-change-guard` was E404. The package is not on npm, so the MCP Registry listing was not submitted.
 
-1. Confirm npm name availability (`npm view sandbox-change-guard`).
-2. `npm pack` and install the tarball in a clean directory; run `init`, `doctor`, and exercise MCP via Inspector.
-3. GitHub repo with CI; tag release **v0.1.0**.
-4. `npm publish` (human login; follow current npm provenance guidance).
-5. MCP registry listing per current official process (verify at publish time).
-6. Attach test report to the GitHub release.
+First publish has to be from a maintainer machine. Trusted publishing needs a package page, npm CLI 11.5.1 or newer, and Node 22.14.0 or newer.
+
+```bash
+npm login
+npm publish --access public
+```
+
+Then on npmjs.com → `sandbox-change-guard` → Settings → Trusted Publisher, add GitHub Actions: organization `Pedroshakoor`, repository `XBOX-GUARD`, workflow filename `publish.yml`, and allow `npm publish`. Later versions can be published with the **Publish** workflow, which uses OIDC. Provenance is added automatically. The workflow does not run on tag push.
+
+Registry listing, after the npm version exists and matches `server.json`:
+
+```bash
+mcp-publisher login github
+mcp-publisher validate
+mcp-publisher publish
+```
+
+`package.json` `mcpName` is `io.github.Pedroshakoor/sandbox-change-guard`. That name must stay the same as `server.json`. The registry steps above were not run.
 
 ---
 

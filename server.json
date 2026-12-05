@@ -1,0 +1,37 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Pedroshakoor/sandbox-change-guard",
+  "title": "Sandbox Change Guard",
+  "description": "Unofficial local approval guard for the Xbox developer CLI.",
+  "repository": {
+    "url": "https://github.com/Pedroshakoor/XBOX-GUARD",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "sandbox-change-guard",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      },
+      "environmentVariables": [
+        {
+          "name": "XBOX_GUARD_STATE_DIR",
+          "description": "State directory. Defaults to ~/.xbox-guard.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        },
+        {
+          "name": "XBOX_EXECUTABLE",
+          "description": "Absolute path to the Xbox CLI binary.",
+          "isRequired": false,
+          "format": "string",
+          "isSecret": false
+        }
+      ]
+    }
+  ]
+}

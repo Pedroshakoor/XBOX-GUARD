@@ -1,6 +1,7 @@
 {
   "name": "sandbox-change-guard",
   "version": "0.1.0",
+  "mcpName": "io.github.Pedroshakoor/sandbox-change-guard",
   "description": "unofficial local approval guard for the Xbox developer CLI",
   "license": "MIT",
   "repository": {
