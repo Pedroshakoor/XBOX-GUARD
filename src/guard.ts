@@ -1,10 +1,10 @@
 import { randomBytes } from 'node:crypto';
 import { isAbsolute, join } from 'node:path';
 import { appendAudit, appendAuditLocked, tailAudit, verifyAudit } from './audit.js';
-import { classify, loadInventory, type Classification, type Inventory, type InventoryCommand, type Policy } from './policy.js';
+import { classify, inventoryVersionMismatchMessage, loadInventory, type Classification, type Inventory, type InventoryCommand, type Policy } from './policy.js';
 import { redactArgs, redactText } from './redact.js';
 import { runXbox, type RunResult } from './runner.js';
-import { approvalMac, canonicalArgvHash, canonicalJson, createPlan, listPlans, markInterruptedPlansUnknown, openStateDir, readKey, readPlan, verifyApproval, withWriteLock, writePlan, type PlanRecord, type Store } from './store.js';
+import { approvalMac, canonicalArgvHash, canonicalJson, createPlan, listPlans, markInterruptedPlansUnknown, openStateDir, readKey, readPlan, reloadStorePolicy, verifyApproval, withWriteLock, writePlan, type PlanRecord, type Store } from './store.js';
 
 const SYSTEM_FLAGS = ['--no-input', '--output', 'json-compact'];
 const TARGET_FLAGS = new Set(['--seller-id', '--title-id', '--playfab-title-id', '--sandbox-id', '--store-id', '--scope']);
@@ -118,22 +118,22 @@ export class XboxGuard {
     const probe = await runXbox({ executable: options.executable, argv: ['--version'], operation: 'read', timeoutMs: 10_000, maxOutputBytes: 4096 });
     const cliVersion = parseCliVersion(probe.stdout);
     if (probe.outcome !== 'SUCCEEDED' || probe.truncated || !cliVersion) error('Configured Xbox executable version could not be determined.');
+    const store = await openStateDir(options.stateDir);
+    if (store.policy.cliVersion !== cliVersion) error('Configured Xbox executable version does not match the pinned inventory.');
     let inventory: Inventory;
     try {
       inventory = loadInventory(cliVersion);
     } catch {
-      error(`No command inventory for Xbox CLI ${cliVersion}.`);
+      error(inventoryVersionMismatchMessage(cliVersion));
     }
-    const store = await openStateDir(options.stateDir);
     const guard = new XboxGuard(store, options.executable, inventory, cliVersion);
-    await guard.verifyExecutableVersion();
     const interrupted = await markInterruptedPlansUnknown(store.dir);
     for (const plan_id of interrupted) await appendAudit(store.dir, { event: 'interrupted_execution_recovered', plan_id, tier: 'BLOCKED' });
     return guard;
   }
 
   private async currentPolicy(): Promise<Policy> {
-    const current = await openStateDir(this.store.dir);
+    const current = await reloadStorePolicy(this.store.dir);
     const policy = current.policy;
     if (policy.cliVersion !== this.cliVersion || policy.cliVersion !== this.inventory.cliVersion) error('Policy or Xbox CLI version changed from the pinned version.');
     this.store.policy = policy;

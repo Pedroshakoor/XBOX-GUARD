@@ -56,6 +56,7 @@ export function verifyApproval(key: Buffer, record: PlanRecord): boolean {
 }
 
 const WINDOWS_SYSTEM_PRINCIPAL = 'NT AUTHORITY\\SYSTEM';
+const WINDOWS_ADMINISTRATORS_PRINCIPAL = 'BUILTIN\\Administrators';
 
 function windowsWhoami(): string {
   const result = spawnSync('whoami', [], { encoding: 'utf8', windowsHide: true, shell: false });
@@ -79,6 +80,14 @@ function applyWindowsOwnerOnlyAcl(path: string, directory: boolean): void {
   runIcacls([path, '/inheritance:r'], `Cannot set owner-only ACL on state path: ${path}`);
   runIcacls([path, '/grant:r', `${principal}:${rights}`], `Cannot grant owner ACL on state path: ${path}`);
   runIcacls([path, '/grant:r', `${WINDOWS_SYSTEM_PRINCIPAL}:${rights}`], `Cannot grant SYSTEM ACL on state path: ${path}`);
+  runIcacls([path, '/grant:r', `${WINDOWS_ADMINISTRATORS_PRINCIPAL}:${rights}`], `Cannot grant Administrators ACL on state path: ${path}`);
+}
+
+function windowsPrincipalAllowed(identity: string, owner: string): boolean {
+  const upper = identity.toUpperCase();
+  if (upper === WINDOWS_SYSTEM_PRINCIPAL.toUpperCase()) return true;
+  if (upper === WINDOWS_ADMINISTRATORS_PRINCIPAL.toUpperCase()) return true;
+  return windowsPrincipalMatches(identity, owner);
 }
 
 function windowsPrincipalMatches(candidate: string, owner: string): boolean {
@@ -102,10 +111,9 @@ export function assertWindowsOwnerOnlyAcl(path: string): void {
     if (identity) identities.push(identity);
   }
   if (identities.length === 0) throw new Error(`Cannot verify Windows ACL on state path: ${path}`);
-  for (const identity of identities) {
-    if (identity.toUpperCase() === WINDOWS_SYSTEM_PRINCIPAL) continue;
-    if (windowsPrincipalMatches(identity, owner)) continue;
-    throw new Error(`Unsafe state path ACL (not owner-only): ${path}`);
+  const disallowed = identities.filter((identity) => !windowsPrincipalAllowed(identity, owner));
+  if (disallowed.length) {
+    throw new Error(`Unsafe state path ACL (not owner-only): ${path}; identities: ${identities.join(', ')}`);
   }
 }
 
@@ -193,6 +201,11 @@ export async function initStateDir(dir = join(homedir(), '.xbox-guard'), rawPoli
 export async function openStateDir(dir = join(homedir(), '.xbox-guard')): Promise<Store> {
   await assertPrivateDirectory(dir);
   await assertPrivateDirectory(join(dir, 'plans'));
+  return reloadStorePolicy(dir);
+}
+
+/** Re-reads key and policy after startup validation; avoids repeating directory ACL checks on hot paths. */
+export async function reloadStorePolicy(dir: string): Promise<Store> {
   const key = await readKey(dir);
   const policyPath = join(dir, 'policy.json');
   await assertPrivateRegularFile(policyPath);

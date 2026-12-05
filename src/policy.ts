@@ -181,9 +181,13 @@ function commandInventoryExists(cliVersion: string): boolean {
   return existsSync(fileURLToPath(new URL(`../inventory/commands.${cliVersion}.json`, import.meta.url)));
 }
 
+export function inventoryVersionMismatchMessage(cliVersion: string): string {
+  return `Xbox CLI version mismatch: no command inventory for Xbox CLI ${cliVersion}.`;
+}
+
 /** Loads the mock-test default (0.6.1) or an explicit CLI version inventory. */
 export function loadInventory(cliVersion = '0.6.1'): Inventory {
-  if (!commandInventoryExists(cliVersion)) throw new Error(`No command inventory for Xbox CLI ${cliVersion}.`);
+  if (!commandInventoryExists(cliVersion)) throw new Error(inventoryVersionMismatchMessage(cliVersion));
   const inventory = JSON.parse(readFileSync(new URL(`../inventory/commands.${cliVersion}.json`, import.meta.url), 'utf8')) as Inventory;
   const playfabReadAllowlist = JSON.parse(readFileSync(new URL(`../inventory/playfab-read-allowlist.${cliVersion}.json`, import.meta.url), 'utf8')) as PlayFabReadAllowlist;
   if (inventory.cliVersion !== cliVersion) throw new Error(`Command inventory version ${inventory.cliVersion} does not match ${cliVersion}.`);
