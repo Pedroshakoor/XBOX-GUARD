@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtemp, rm, writeFile, chmod } from 'node:fs/promises';
+import { mkdtemp, rm } from 'node:fs/promises';
 import { performance } from 'node:perf_hooks';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,6 +7,7 @@ import { classify, loadInventory, parsePolicy } from '../src/policy.js';
 import { appendAudit } from '../src/audit.js';
 import { initStateDir } from '../src/store.js';
 import { createGuard } from '../src/guard.js';
+import { installMockExecutable } from './mock-executable.js';
 
 const inventory = loadInventory();
 const policy = parsePolicy({
@@ -55,10 +56,8 @@ process.stdout.write('0.6.1\\n');
     const root = await mkdtemp(join(tmpdir(), 'xbox-guard-perf-'));
     roots.push(root);
     const stateDir = join(root, 'state');
-    const executable = join(root, 'mock-xbox.mjs');
     await initStateDir(stateDir, policy);
-    await writeFile(executable, mock, { mode: 0o700 });
-    await chmod(executable, 0o700);
+    const executable = await installMockExecutable(root, { script: mock });
     const guard = await createGuard({ stateDir, executable });
     const samples: number[] = [];
     for (let i = 0; i < 20; i++) {

@@ -1,12 +1,13 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { hostname } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { approvePlan, canonicalArgvHash, initStateDir, readKey, readPlan, verifyApproval, withWriteLock, writePlan } from '../src/store.js';
 import { createGuard } from '../src/guard.js';
+import { installMockExecutable } from './mock-executable.js';
 
 const workspaces: string[] = [];
 const mockScript = `#!/usr/bin/env node
@@ -39,11 +40,9 @@ async function setup(config: Record<string, unknown> = {}) {
   const root = await mkdtemp(join(tmpdir(), 'xbox-guard-lifecycle-'));
   workspaces.push(root);
   const stateDir = join(root, 'state');
-  const executable = join(root, 'mock-xbox.mjs');
   await initStateDir(stateDir, rawPolicy);
-  await writeFile(executable, mockScript, { mode: 0o700 });
+  const executable = await installMockExecutable(root, { script: mockScript });
   await writeFile(join(root, 'fixture.json'), JSON.stringify({ version: '0.6.1', sourceVersion: 'config-2026.12.04', achievementChanges: [{ name: 'Achievement 1' }], ...config }));
-  await chmod(executable, 0o700);
   return { root, stateDir, executable, guard: await createGuard({ stateDir, executable }) };
 }
 

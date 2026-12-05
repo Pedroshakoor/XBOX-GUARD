@@ -2,9 +2,8 @@
 # Node LTS verified 2026-12-06 from https://nodejs.org/en/about/releases/ : v26 (LTS).
 # Matrix uses Node 20 and 26. No separate lint script in package.json; typecheck is `npx tsc -p tsconfig.json`.
 #
-# MAIN_PLAN §9.G — not covered by this workflow without in-repo fixtures:
-# - Windows `.cmd` argument quoting regression tests.
-# - Checkout or test execution from a directory path containing spaces.
+# MAIN_PLAN §9.G — Windows `.cmd` quoting, space-in-path mock launch, and Git Bash MSYS_NO_PATHCONV
+# coverage live in `test/runner.test.ts` and run via `npm test` on the Windows matrix job.
 # Windows matrix jobs run `npm test` under Git Bash with MSYS_NO_PATHCONV=1 (§2 Git Bash API paths).
 # Drift job: scripts/check-inventory.mjs needs an absolute xbox path; default hosted runners lack the CLI (see drift job).
 

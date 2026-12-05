@@ -7,6 +7,7 @@ import { parseCliVersion } from './guard.js';
 import { loadInventory, parsePolicy } from './policy.js';
 import { redactText } from './redact.js';
 import { runXbox } from './runner.js';
+import { assertWindowsOwnerOnlyAcl } from './store.js';
 
 export interface DoctorOptions {
   executable?: string;
@@ -59,28 +60,53 @@ function safeContext(value: unknown): Record<string, string> {
   return result;
 }
 
+function policyAvailableReport(policy: ReturnType<typeof parsePolicy>): Record<string, unknown> {
+  return {
+    status: 'available', cliVersion: policy.cliVersion,
+    allowedTargetCounts: {
+      sellers: policy.allowedSellers.length, xboxTitles: policy.allowedTitleIds.length,
+      playFabTitles: policy.allowedPlayFabTitleIds.length, stores: policy.allowedStoreIds.length,
+      sandboxes: policy.allowedSandboxes.length,
+    },
+    autoApprove: policy.autoApprove,
+    commandTimeoutMs: policy.timeouts.commandMs,
+    outputCapBytes: policy.outputCapBytes,
+  };
+}
+
+function windowsAclUnsafe(cause: unknown): boolean {
+  return cause instanceof Error
+    && (/ACL/i.test(cause.message) || /Unsafe state/i.test(cause.message));
+}
+
 async function policyStatus(stateDir: string): Promise<Record<string, unknown>> {
-  if (process.platform === 'win32') return { status: 'unsupported', reason: 'Owner-only state storage is not enabled on Windows.' };
+  const windows = process.platform === 'win32';
   try {
-    const directory = await lstat(stateDir);
-    if (!directory.isDirectory() || directory.isSymbolicLink() || (directory.mode & 0o077) !== 0) return { status: 'unsafe' };
+    if (windows) {
+      assertWindowsOwnerOnlyAcl(stateDir);
+    } else {
+      const directory = await lstat(stateDir);
+      if (!directory.isDirectory() || directory.isSymbolicLink() || (directory.mode & 0o077) !== 0) return { status: 'unsafe' };
+    }
     const path = join(stateDir, 'policy.json');
-    const info = await lstat(path);
-    if (!info.isFile() || info.isSymbolicLink() || (info.mode & 0o077) !== 0) return { status: 'unsafe' };
+    if (windows) {
+      try {
+        const info = await lstat(path);
+        if (!info.isFile() || info.isSymbolicLink()) return { status: 'unsafe' };
+      } catch (cause) {
+        if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return { status: 'missing' };
+        throw cause;
+      }
+      assertWindowsOwnerOnlyAcl(path);
+    } else {
+      const info = await lstat(path);
+      if (!info.isFile() || info.isSymbolicLink() || (info.mode & 0o077) !== 0) return { status: 'unsafe' };
+    }
     const policy = parsePolicy(JSON.parse(await readFile(path, 'utf8')));
-    return {
-      status: 'available', cliVersion: policy.cliVersion,
-      allowedTargetCounts: {
-        sellers: policy.allowedSellers.length, xboxTitles: policy.allowedTitleIds.length,
-        playFabTitles: policy.allowedPlayFabTitleIds.length, stores: policy.allowedStoreIds.length,
-        sandboxes: policy.allowedSandboxes.length,
-      },
-      autoApprove: policy.autoApprove,
-      commandTimeoutMs: policy.timeouts.commandMs,
-      outputCapBytes: policy.outputCapBytes,
-    };
+    return policyAvailableReport(policy);
   } catch (cause) {
     if ((cause as NodeJS.ErrnoException).code === 'ENOENT') return { status: 'missing' };
+    if (windows && windowsAclUnsafe(cause)) return { status: 'unsafe' };
     return { status: 'invalid' };
   }
 }

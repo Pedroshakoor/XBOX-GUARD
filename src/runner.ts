@@ -58,11 +58,58 @@ export function sanitizeEnvironment(source: NodeJS.ProcessEnv = process.env): No
   return env;
 }
 
+function windowsSystemRoot(env: NodeJS.ProcessEnv): string | undefined {
+  return Object.entries(env).find(([key]) => key.toLowerCase() === 'systemroot')?.[1];
+}
+
 function windowsKillPath(env: NodeJS.ProcessEnv): string | undefined {
-  const root = Object.entries(env).find(([key]) => key.toLowerCase() === 'systemroot')?.[1];
+  const root = windowsSystemRoot(env);
   if (!root) return undefined;
   const candidate = join(root, 'System32', 'taskkill.exe');
   return existsSync(candidate) ? candidate : undefined;
+}
+
+function windowsCmdPath(env: NodeJS.ProcessEnv): string | undefined {
+  const root = windowsSystemRoot(env);
+  if (!root) return undefined;
+  const candidate = join(root, 'System32', 'cmd.exe');
+  return existsSync(candidate) ? candidate : undefined;
+}
+
+function isWindowsBatchExecutable(executable: string): boolean {
+  return /\.(cmd|bat)$/i.test(executable);
+}
+
+function quoteWindowsCmdArgument(value: string): string {
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
+function windowsBatchSpawnRefusal(executable: string, argv: string[]): string | undefined {
+  for (const value of [executable, ...argv]) {
+    if (/[\r\n%]/.test(value)) {
+      return 'Refusing to launch a Windows batch file when the executable path or an argument contains CR, LF, or %.';
+    }
+  }
+  return undefined;
+}
+
+function spawnWindowsBatch(
+  executable: string,
+  argv: string[],
+  env: NodeJS.ProcessEnv,
+  cmdExe: string,
+): ChildProcess {
+  const commandLine = [executable, ...argv].map(quoteWindowsCmdArgument).join(' ');
+  // /s strips one leading and trailing quote from the /c string; wrap so quoted tokens survive.
+  const cmdCommand = `"${commandLine}"`;
+  return spawn(cmdExe, ['/d', '/s', '/c', cmdCommand], {
+    shell: false,
+    windowsHide: true,
+    detached: false,
+    env,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    windowsVerbatimArguments: true,
+  });
 }
 
 function jsonDocuments(text: string): unknown[] {
@@ -159,16 +206,27 @@ export async function runXbox(options: RunOptions): Promise<RunResult> {
       : failedResult('The Xbox operation was cancelled before process start.', options.operation);
   }
 
+  const batchExecutable = windows && isWindowsBatchExecutable(options.executable);
+  let batchCmdExe: string | undefined;
+  if (batchExecutable) {
+    const refusal = windowsBatchSpawnRefusal(options.executable, options.argv);
+    if (refusal) return failedResult(refusal, options.operation);
+    batchCmdExe = windowsCmdPath(env);
+    if (!batchCmdExe) return failedResult('Windows cmd.exe is unavailable. Refusing to start the Xbox CLI.', options.operation);
+  }
+
   const startedAt = Date.now();
   let child: ChildProcess;
   try {
-    child = spawn(options.executable, options.argv, {
-      shell: false,
-      windowsHide: true,
-      detached: !windows,
-      env,
-      stdio: ['ignore', 'pipe', 'pipe'],
-    });
+    child = batchExecutable
+      ? spawnWindowsBatch(options.executable, options.argv, env, batchCmdExe!)
+      : spawn(options.executable, options.argv, {
+        shell: false,
+        windowsHide: true,
+        detached: !windows,
+        env,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
   } catch (error) {
     return failedResult(`Could not start the Xbox CLI: ${(error as Error).message}`, options.operation);
   }

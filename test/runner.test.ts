@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { chmod } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { chmod, copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { join, resolve } from 'node:path';
+import { tmpdir } from 'node:os';
 import { runXbox, sanitizeEnvironment } from '../src/runner.js';
 
 const mock = resolve('test/mock-xbox.mjs');
@@ -103,5 +104,58 @@ describe('runXbox', () => {
     const result = await runXbox({ executable: 'xbox', argv: [], operation: 'read' });
     expect(result.outcome).toBe('FAILED');
     expect(result.error).toMatch(/absolute/);
+  });
+
+  it('runs the mock from a directory path that contains a space', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'xbox guard '));
+    try {
+      const spacedMock = join(dir, 'mock-xbox.mjs');
+      await copyFile(mock, spacedMock);
+      await chmod(spacedMock, 0o755);
+      const result = process.platform === 'win32'
+        ? await runXbox({ executable: process.execPath, argv: [spacedMock], operation: 'read', timeoutMs: 2_000 })
+        : await runXbox({ executable: spacedMock, argv: [], operation: 'read', timeoutMs: 2_000 });
+      expect(result).toMatchObject({ exitCode: 0, outcome: 'SUCCEEDED', stdout: '{"ok":true}' });
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('quotes Windows .cmd arguments and refuses percent', async () => {
+    if (process.platform !== 'win32') return;
+    const dir = await mkdtemp(join(tmpdir(), 'xbox-cmd-'));
+    const outFile = join(dir, 'args.txt');
+    const script = join(dir, 'echo-args.cmd');
+    const lines = [
+      '@echo off',
+      'setlocal EnableDelayedExpansion',
+      'set "OUT=%~1"',
+      'set "_2=%~2"',
+      'set "_3=%~3"',
+      'set "_4=%~4"',
+      'set "_5=%~5"',
+      'set "_6=%~6"',
+      '>"!OUT!" echo !_2!',
+      '>>"!OUT!" echo !_3!',
+      '>>"!OUT!" echo !_4!',
+      '>>"!OUT!" echo !_5!',
+      '>>"!OUT!" echo !_6!',
+      'exit /b 0',
+    ];
+    await writeFile(script, `${lines.join('\r\n')}\r\n`, 'utf8');
+    const argv = [outFile, 'has space', '&', '^', '"quote"'];
+    try {
+      const result = await runXbox({ executable: script, argv, operation: 'read', timeoutMs: 5_000 });
+      expect(result).toMatchObject({ exitCode: 0, outcome: 'SUCCEEDED' });
+      const written = (await readFile(outFile, 'utf8')).replace(/\r\n/g, '\n').trimEnd();
+      expect(written.split('\n')).toEqual(argv.slice(1));
+
+      const blocked = await runXbox({ executable: script, argv: [outFile, '%PATH%'], operation: 'read', timeoutMs: 2_000 });
+      expect(blocked.outcome).toBe('FAILED');
+      expect(blocked.error).toMatch(/%/);
+      expect(blocked.exitCode).toBeNull();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
   });
 });

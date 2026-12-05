@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { access, chmod, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { initStateDir } from '../src/store.js';
 import { createGuard } from '../src/guard.js';
+import { installMockExecutable } from './mock-executable.js';
 
 const workspaces: string[] = [];
 const mockScript = `#!/usr/bin/env node
@@ -41,10 +42,8 @@ async function setup() {
   const root = await mkdtemp(join(tmpdir(), 'xbox-guard-boundary-'));
   workspaces.push(root);
   const stateDir = join(root, 'state');
-  const executable = join(root, 'mock-xbox.mjs');
   await initStateDir(stateDir, rawPolicy);
-  await writeFile(executable, mockScript, { mode: 0o700 });
-  await chmod(executable, 0o700);
+  const executable = await installMockExecutable(root, { script: mockScript });
   return { root, stateDir, guard: await createGuard({ stateDir, executable }) };
 }
 

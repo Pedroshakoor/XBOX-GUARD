@@ -2,10 +2,11 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import type { ChildProcess } from 'node:child_process';
-import { chmod, copyFile, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { initStateDir, approvePlan, readPlan, writePlan } from '../src/store.js';
+import { installMockExecutable } from './mock-executable.js';
 
 const roots: string[] = [];
 const clients: Array<{ client: Client; transport: StdioClientTransport }> = [];
@@ -30,10 +31,8 @@ async function setupRoot(initialize = true): Promise<{ root: string; stateDir: s
   const root = await mkdtemp(join(tmpdir(), 'xbox-guard-mcp-'));
   roots.push(root);
   const stateDir = join(root, 'state');
-  const executable = join(root, 'mock-xbox.mjs');
   if (initialize) await initStateDir(stateDir, policy);
-  await copyFile(mockTemplate, executable);
-  await chmod(executable, 0o700);
+  const executable = await installMockExecutable(root, { sourcePath: mockTemplate });
   return { root, stateDir, executable };
 }
 
