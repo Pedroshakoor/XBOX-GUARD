@@ -130,17 +130,6 @@ export function assertWindowsOwnerOnlyAcl(path: string): void {
   }
 }
 
-async function assertWindowsDirectoryDurability(path: string): Promise<void> {
-  const handle = await open(path, 'r');
-  try {
-    await handle.sync();
-  } catch {
-    throw new Error(`State directory durability could not be verified: ${path}`);
-  } finally {
-    await handle.close();
-  }
-}
-
 async function assertPrivateRegularFile(path: string): Promise<void> {
   const info = await lstat(path);
   if (!info.isFile() || info.isSymbolicLink()) throw new Error(`Unsafe state file permissions or ownership: ${path}`);
@@ -158,7 +147,6 @@ async function assertPrivateDirectory(path: string): Promise<void> {
   if (!info.isDirectory() || info.isSymbolicLink()) throw new Error(`Unsafe state directory: ${path}`);
   if (process.platform === 'win32') {
     assertWindowsOwnerOnlyAcl(path);
-    await assertWindowsDirectoryDurability(path);
     return;
   }
   if ((info.mode & 0o077) !== 0 || (typeof process.getuid === 'function' && info.uid !== process.getuid())) throw new Error(`Unsafe state directory: ${path}`);
@@ -168,6 +156,13 @@ async function ensureDirectory(path: string): Promise<void> {
   await mkdir(path, { recursive: true, mode: 0o700 });
   if (process.platform === 'win32') applyWindowsOwnerOnlyAcl(path, true);
   await assertPrivateDirectory(path);
+}
+
+/** After rename, POSIX needs the parent directory entry synced; Windows cannot fsync directory handles. */
+export async function syncParentDirectoryAfterRename(filePath: string): Promise<void> {
+  if (process.platform === 'win32') return;
+  const directory = await open(dirname(filePath), 'r');
+  try { await directory.sync(); } finally { await directory.close(); }
 }
 
 async function createPrivateFile(path: string, contents: Buffer | string): Promise<void> {
@@ -181,8 +176,7 @@ async function atomicPrivateWrite(path: string, contents: string | Buffer): Prom
   await createPrivateFile(temporary, contents);
   try {
     await rename(temporary, path);
-    const directory = await open(dirname(path), 'r');
-    try { await directory.sync(); } finally { await directory.close(); }
+    await syncParentDirectoryAfterRename(path);
   } catch (error) { await unlink(temporary).catch(() => undefined); throw error; }
 }
 

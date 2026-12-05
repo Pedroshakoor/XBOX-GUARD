@@ -2,8 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { join } from 'node:path';
 import { open, lstat, readFile, rename, readdir, unlink, type FileHandle } from 'node:fs/promises';
 import { constants } from 'node:fs';
-import { dirname } from 'node:path';
-import { assertWindowsOwnerOnlyAcl, canonicalJson, readKey, withWriteLock } from './store.js';
+import { assertWindowsOwnerOnlyAcl, canonicalJson, readKey, syncParentDirectoryAfterRename, withWriteLock } from './store.js';
 import { redactArgs, redactText } from './redact.js';
 
 export interface AuditEvent {
@@ -82,8 +81,7 @@ async function atomicWrite(path: string, contents: string): Promise<void> {
   try { await file.writeFile(contents); await file.sync(); } finally { await file.close(); }
   try {
     await rename(temporary, path);
-    const dir = await open(dirname(path), 'r');
-    try { await dir.sync(); } finally { await dir.close(); }
+    await syncParentDirectoryAfterRename(path);
   } catch (error) { await unlink(temporary).catch(() => undefined); throw error; }
 }
 
@@ -231,8 +229,7 @@ export async function appendAuditLocked(dir: string, event: AuditEvent): Promise
     if (await lstat(archive).then(() => true).catch(() => false)) throw new Error('Audit archive destination already exists.');
     await rename(current, archive);
     if (heldActiveLog?.dir === dir) await closeHeldActiveLog();
-    const directory = await open(dir, 'r');
-    try { await directory.sync(); } finally { await directory.close(); }
+    await syncParentDirectoryAfterRename(archive);
     segment++;
     activeBytes = 0;
   }
