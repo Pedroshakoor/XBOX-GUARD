@@ -57,17 +57,22 @@ export function verifyApproval(key: Buffer, record: PlanRecord): boolean {
 
 const WINDOWS_SYSTEM_PRINCIPAL = 'NT AUTHORITY\\SYSTEM';
 const WINDOWS_ADMINISTRATORS_PRINCIPAL = 'BUILTIN\\Administrators';
+const WINDOWS_ACL_SPAWN_TIMEOUT_MS = 5_000;
+
+let cachedWindowsWhoamiPrincipal: string | undefined;
 
 function windowsWhoami(): string {
-  const result = spawnSync('whoami', [], { encoding: 'utf8', windowsHide: true, shell: false });
+  if (cachedWindowsWhoamiPrincipal !== undefined) return cachedWindowsWhoamiPrincipal;
+  const result = spawnSync('whoami', [], { encoding: 'utf8', windowsHide: true, shell: false, timeout: WINDOWS_ACL_SPAWN_TIMEOUT_MS });
   if (result.error || result.status !== 0) throw new Error('Cannot determine the Windows account for state storage ACL checks.');
   const principal = result.stdout.trim();
   if (!principal) throw new Error('Cannot determine the Windows account for state storage ACL checks.');
+  cachedWindowsWhoamiPrincipal = principal;
   return principal;
 }
 
 function runIcacls(args: string[], context: string): void {
-  const result = spawnSync('icacls', args, { encoding: 'utf8', windowsHide: true, shell: false });
+  const result = spawnSync('icacls', args, { encoding: 'utf8', windowsHide: true, shell: false, timeout: WINDOWS_ACL_SPAWN_TIMEOUT_MS });
   if (result.error || result.status !== 0) {
     const detail = (result.stderr || result.stdout || result.error?.message || 'icacls failed').trim();
     throw new Error(`${context}: ${detail}`);
@@ -77,10 +82,19 @@ function runIcacls(args: string[], context: string): void {
 function applyWindowsOwnerOnlyAcl(path: string, directory: boolean): void {
   const principal = windowsWhoami();
   const rights = directory ? '(OI)(CI)F' : 'F';
-  runIcacls([path, '/inheritance:r'], `Cannot set owner-only ACL on state path: ${path}`);
-  runIcacls([path, '/grant:r', `${principal}:${rights}`], `Cannot grant owner ACL on state path: ${path}`);
-  runIcacls([path, '/grant:r', `${WINDOWS_SYSTEM_PRINCIPAL}:${rights}`], `Cannot grant SYSTEM ACL on state path: ${path}`);
-  runIcacls([path, '/grant:r', `${WINDOWS_ADMINISTRATORS_PRINCIPAL}:${rights}`], `Cannot grant Administrators ACL on state path: ${path}`);
+  runIcacls(
+    [
+      path,
+      '/inheritance:r',
+      '/grant:r',
+      `${principal}:${rights}`,
+      '/grant:r',
+      `${WINDOWS_SYSTEM_PRINCIPAL}:${rights}`,
+      '/grant:r',
+      `${WINDOWS_ADMINISTRATORS_PRINCIPAL}:${rights}`,
+    ],
+    `Cannot set owner-only ACL on state path: ${path}`,
+  );
 }
 
 function windowsPrincipalAllowed(identity: string, owner: string): boolean {
@@ -120,7 +134,7 @@ function parseWindowsIcaclsIdentities(stdout: string, path: string): string[] {
 
 export function assertWindowsOwnerOnlyAcl(path: string): void {
   const owner = windowsWhoami();
-  const result = spawnSync('icacls', [path], { encoding: 'utf8', windowsHide: true, shell: false });
+  const result = spawnSync('icacls', [path], { encoding: 'utf8', windowsHide: true, shell: false, timeout: WINDOWS_ACL_SPAWN_TIMEOUT_MS });
   if (result.error || result.status !== 0) throw new Error(`Cannot verify Windows ACL on state path: ${path}`);
   const identities = parseWindowsIcaclsIdentities(result.stdout, path);
   if (identities.length === 0) throw new Error(`Cannot verify Windows ACL on state path: ${path}`);
@@ -279,12 +293,14 @@ export async function withWriteLock<T>(dir: string, operation: () => Promise<T>,
     await handle.writeFile(JSON.stringify({ pid: process.pid, host: hostname(), token: randomBytes(16).toString('hex') }));
     if (process.platform === 'win32') {
       await handle.sync();
+      await handle.close();
+      handle = undefined;
       applyWindowsOwnerOnlyAcl(path, false);
     }
     return await operation();
   }
   finally {
-    await handle.close();
+    if (handle) await handle.close();
     const current = await lstat(path).catch(() => undefined);
     if (current && current.dev === identity.dev && current.ino === identity.ino) await unlink(path).catch(() => undefined);
   }
