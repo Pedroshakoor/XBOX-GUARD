@@ -84,6 +84,64 @@ describe('pinned inventory coverage', () => {
   });
 });
 
+describe('pinned inventory coverage (0.7.1)', () => {
+  const inventory071 = loadInventory('0.7.1');
+  const policy071: Policy = parsePolicy({
+    schemaVersion: 1,
+    cliVersion: '0.7.1',
+    allowedSellers: ['seller-1'],
+    allowedTitleIds: ['title-1'],
+    allowedPlayFabTitleIds: ['playfab-1'],
+    allowedStoreIds: ['9N0000000000'],
+    allowedSandboxes: ['XDKS.1', 'RETAIL', 'CERT', 'CERT.DEBUG', 'HIDDEN'],
+    verifiedNonprodSandboxes: ['XDKS.1'],
+    autoApprove: ['WRITE_NONPROD'],
+    timeouts: { commandMs: 30_000 },
+    outputCapBytes: 1_048_576,
+  });
+  const classify071 = (argv: readonly string[]) => classifyArgs(argv, policy071, '0.7.1', inventory071);
+
+  it('classifies every discovered command path or group explicitly', () => {
+    const seen = new Set<string>();
+    for (const entry of inventory071.commands) {
+      const key = JSON.stringify(entry.path);
+      expect(seen.has(key), entry.key).toBe(false);
+      seen.add(key);
+      const result = classify071(entry.path);
+      expect(result.commandPath, entry.key).toEqual(entry.path);
+      if (!entry.executable || !entry.enabled) expectBlocked(result);
+    }
+    expect(seen.size).toBe(276);
+    expect(inventory071.commands.filter((entry) => entry.executable).length).toBe(196);
+  });
+
+  it('supports only the manually curated 12 paths', () => {
+    expect(inventory071.commands.filter((entry) => entry.enabled).map((entry) => entry.key).sort()).toEqual([
+      'auth status',
+      'playfab api',
+      'playfab api-policy get',
+      'playfab title-data get',
+      'playtest create',
+      'playtest delete',
+      'playtest diff',
+      'playtest get',
+      'playtest list',
+      'playtest publish',
+      'playtest update',
+      'xbl config publish',
+    ]);
+  });
+
+  it('classifies auth status as READ', () => {
+    expectAllowed(classify071(['auth', 'status']), 'READ');
+  });
+
+  it('blocks xbl config status and history even with pinned targets', () => {
+    expectBlocked(classify071(['xbl', 'config', 'status', ...xblTarget]));
+    expectBlocked(classify071(['xbl', 'config', 'history', ...xblTarget]));
+  });
+});
+
 describe('core classification', () => {
   it('requires explicit seller and store allowlists for Playtest reads and writes', () => {
     expectAllowed(classifyArgs(['playtest', 'list', '--seller-id', 'seller-1', '--store-id', '9N0000000000']), 'READ');
