@@ -277,7 +277,6 @@ export async function withWriteLock<T>(dir: string, operation: () => Promise<T>,
   const identity = await handle.stat();
   try {
     await handle.writeFile(JSON.stringify({ pid: process.pid, host: hostname(), token: randomBytes(16).toString('hex') }));
-    await handle.sync();
     if (process.platform === 'win32') applyWindowsOwnerOnlyAcl(path, false);
     return await operation();
   }
