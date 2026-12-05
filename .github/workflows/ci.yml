@@ -82,7 +82,7 @@ jobs:
           set -euo pipefail
           INVENTORY="inventory/commands.0.6.1.json"
           if [ -z "${XBOX_CLI_PATH:-}" ]; then
-            echo "::error::Drift check requires an absolute path to the installed xbox executable (repository variable XBOX_CLI_PATH on a runner that has the CLI). Cannot run on default GitHub-hosted runners without that setup."
-            exit 1
+            echo "::notice::Inventory drift check NOT RUN (vars.XBOX_CLI_PATH is unset; set it on a self-hosted runner with the Xbox CLI installed)."
+            exit 0
           fi
           node scripts/check-inventory.mjs "${XBOX_CLI_PATH}" "${INVENTORY}"

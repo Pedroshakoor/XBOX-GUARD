@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 1,
+  "cliVersion": "0.7.1",
+  "source": {
+    "repository": "https://github.com/PlayFab/API_Specs",
+    "commit": "06cab884ff466236275dac6a1f7c06eaf0b02b80",
+    "commitDate": "2026-11-19T03:06:57Z",
+    "directory": "Swagger/PlayFab at 06cab884ff466236275dac6a1f7c06eaf0b02b80",
+    "files": [
+      {
+        "file": "Addon.swagger.json",
+        "sha256": "2a97c64fcf5ea000b8b49a8f65778984aaa7add24349464664cf052693dac09a",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Addon.swagger.json"
+      },
+      {
+        "file": "Admin.swagger.json",
+        "sha256": "0a332fde44a51b52517f31098db7a32e53281cd9c20fd405665c58163481ac03",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Admin.swagger.json"
+      },
+      {
+        "file": "Authentication.swagger.json",
+        "sha256": "c8af954bf864e08b4373c41af300593ecb164c41cccb3d43aff7ff7a14b12eab",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Authentication.swagger.json"
+      },
+      {
+        "file": "Client.swagger.json",
+        "sha256": "deea970aad1e7180454768d655a5029278af5a2c0b3eb09eab6e9b4cd30708d2",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Client.swagger.json"
+      },
+      {
+        "file": "CloudScript.swagger.json",
+        "sha256": "9f72113c1f0529c5a2be876bad8a491161d730b37dd0131ca3bd176d87b00412",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/CloudScript.swagger.json"
+      },
+      {
+        "file": "Data.swagger.json",
+        "sha256": "111431d3c315b609af5b2c1fd4c0229406e047dc75567a845f983897be9e32a0",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Data.swagger.json"
+      },
+      {
+        "file": "Economy.swagger.json",
+        "sha256": "c1665ac3e7afedd0e5da5405ee7a3200b2bf468aedec2c53bf39c00938eaf2a6",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Economy.swagger.json"
+      },
+      {
+        "file": "Events.swagger.json",
+        "sha256": "73eb2db851fb38fb8aef5b7bd028493a3aad22f22cfb755a6432020ee8a34191",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Events.swagger.json"
+      },
+      {
+        "file": "Experimentation.swagger.json",
+        "sha256": "7cabef4efd38f4b6411dd2dc2df4f1a876af56f0cd530a6a682368fc7e33a4e3",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Experimentation.swagger.json"
+      },
+      {
+        "file": "Groups.swagger.json",
+        "sha256": "daa126fbe2e4ac612695fee8ef84aaafa2102d10911c5105fba31d71e9e9200d",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Groups.swagger.json"
+      },
+      {
+        "file": "Insights.swagger.json",
+        "sha256": "5304aeef18b37c43876b6562c5d0753ae5edd2dae2f72525042edd9940417e62",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Insights.swagger.json"
+      },
+      {
+        "file": "Leaderboards.swagger.json",
+        "sha256": "099887a66287d5af62897c7cc44611b3d9641416ef17d6cf01ec50de1c43567d",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Leaderboards.swagger.json"
+      },
+      {
+        "file": "Localization.swagger.json",
+        "sha256": "1041ef3478bacf30d82f9fecfcc8a6125335fc63a0234bb70f9f0b6916a10e77",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Localization.swagger.json"
+      },
+      {
+        "file": "Matchmaker.swagger.json",
+        "sha256": "ce346e5f66ac6004b5a42c66db99938f54ff130c81a9022cb27bf87b878215d8",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Matchmaker.swagger.json"
+      },
+      {
+        "file": "Multiplayer.swagger.json",
+        "sha256": "7313ca9e682895f2f7ad3eaa8c9aeff3a48f031dc7613d78d5f84de8781b36b3",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Multiplayer.swagger.json"
+      },
+      {
+        "file": "Profiles.swagger.json",
+        "sha256": "4b6c5ea252cec92691222ec2c8fff32fe68eac9c17cd836cd874c724b96cc53b",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Profiles.swagger.json"
+      },
+      {
+        "file": "Progression.swagger.json",
+        "sha256": "8fd1edf1f87ac04c465dc79247d710112de88de6daff52d18c599ef83b06f624",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Progression.swagger.json"
+      },
+      {
+        "file": "Server.swagger.json",
+        "sha256": "fdd92cf0e47ce561b117bb51928cc90c1607dff30acdb0ebd34a32c65c0b439e",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Server.swagger.json"
+      },
+      {
+        "file": "State.swagger.json",
+        "sha256": "2f1385fad19a2c83ab1c58aa2ca308e3660c38d25a7faaa0c52ce0e13b39a8a2",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/State.swagger.json"
+      },
+      {
+        "file": "Sweepstakes.swagger.json",
+        "sha256": "a01770924a883772fcf24d439646ce034e1a06fcf873edbbc72c680d3756d425",
+        "url": "https://github.com/PlayFab/API_Specs/blob/06cab884ff466236275dac6a1f7c06eaf0b02b80/Swagger/PlayFab/Sweepstakes.swagger.json"
+      }
+    ],
+    "docs": {
+      "agents": "https://docs.xbox.com/tools/xbox-cli/cli-for-agents.md",
+      "safety": "https://docs.xbox.com/tools/xbox-cli/safety.md",
+      "commands": "https://docs.xbox.com/tools/xbox-cli/commands.md",
+      "authentication": "https://docs.xbox.com/tools/xbox-cli/authentication.md",
+      "lifecycle": "https://docs.xbox.com/tools/xbox-cli/cli-command-lifecycle.md",
+      "playfabApi": "https://docs.xbox.com/tools/xbox-cli/playfab-api.md",
+      "knownIssues": "https://docs.xbox.com/tools/xbox-cli/known-issues.md"
+    }
+  },
+  "selectionRule": "Only exact reviewed paths are READ. Require exact operation ID, Help-confirmed read verb, CLI-supported credentials, explicit title target, and omitted request body. Search is excluded by MAIN_PLAN despite the CLI docs classifying it as read-only.",
+  "operations": [
+    {
+      "path": "/Admin/GetTitleData",
+      "operationId": "GetTitleData",
+      "reason": "Microsoft CLI Help documents title-data get as read-only; the API response contains client-readable title settings. The optional body is omitted by policy.",
+      "evidence": [
+        "https://docs.xbox.com/tools/xbox-cli/commands.md",
+        "https://docs.xbox.com/tools/xbox-cli/playfab-api.md",
+        "https://docs.xbox.com/tools/xbox-cli/safety.md"
+      ],
+      "bodyPolicy": "omitted-only",
+      "security": [
+        [
+          "SecretKey"
+        ]
+      ],
+      "allowedEntityTypes": [],
+      "credentialStatus": "cli-supported",
+      "bodyRequired": false,
+      "requiredBodyFields": []
+    },
+    {
+      "path": "/Catalog/GetCatalogConfig",
+      "operationId": "GetCatalogConfig",
+      "reason": "The XBOX CLI API Help uses this exact read example; Swagger says only title entities can call it and no request body is required.",
+      "evidence": [
+        "https://docs.xbox.com/tools/xbox-cli/cli-for-agents.md",
+        "https://docs.xbox.com/tools/xbox-cli/playfab-api.md"
+      ],
+      "bodyPolicy": "omitted-only",
+      "security": [
+        [
+          "EntityToken"
+        ]
+      ],
+      "allowedEntityTypes": [
+        "title"
+      ],
+      "credentialStatus": "cli-supported",
+      "bodyRequired": false,
+      "requiredBodyFields": []
+    },
+    {
+      "path": "/MultiplayerServer/ListBuildSummariesV2",
+      "operationId": "ListBuildSummariesV2",
+      "reason": "The agent guide uses this exact list operation as its PlayFab example; Swagger explicitly allows title entity tokens and no request body is required.",
+      "evidence": [
+        "https://docs.xbox.com/tools/xbox-cli/cli-for-agents.md",
+        "https://docs.xbox.com/tools/xbox-cli/playfab-api.md"
+      ],
+      "bodyPolicy": "omitted-only",
+      "security": [
+        [
+          "EntityToken"
+        ]
+      ],
+      "allowedEntityTypes": [
+        "title",
+        "title_player_account"
+      ],
+      "credentialStatus": "cli-supported",
+      "bodyRequired": false,
+      "requiredBodyFields": []
+    }
+  ],
+  "blockedOperations": [
+    {
+      "path": "/Admin/GetTitleInternalData",
+      "reason": "Returns server-only title data; the safer title-data get surface requires an explicit key and omits the internal tier.",
+      "evidence": [
+        "https://docs.xbox.com/tools/xbox-cli/commands.md",
+        "https://docs.xbox.com/tools/xbox-cli/known-issues.md"
+      ],
+      "operationId": "GetTitleInternalData"
+    },
+    {
+      "path": "/Admin/UpdatePolicy",
+      "reason": "Known issue: OverwritePolicy=true replaces the whole API policy without the native confirmation guard. Keep this endpoint blocked.",
+      "evidence": [
+        "https://docs.xbox.com/tools/xbox-cli/known-issues.md"
+      ],
+      "operationId": "UpdatePolicy"
+    }
+  ]
+}

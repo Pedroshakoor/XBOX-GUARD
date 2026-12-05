@@ -4,8 +4,12 @@ import { resolve } from 'node:path';
 import { runXbox, sanitizeEnvironment } from '../src/runner.js';
 
 const mock = resolve('test/mock-xbox.mjs');
+const mockLaunch = (argv: string[], extras: Partial<Parameters<typeof runXbox>[0]> = {}) =>
+  process.platform === 'win32'
+    ? runXbox({ executable: process.execPath, argv: [mock, ...argv], operation: 'read', timeoutMs: 2_000, ...extras })
+    : runXbox({ executable: mock, argv, operation: 'read', timeoutMs: 2_000, ...extras });
 const run = (mode = 'ok', value = '', extras: Partial<Parameters<typeof runXbox>[0]> = {}) =>
-  runXbox({ executable: mock, argv: [mode, value], operation: 'read', timeoutMs: 2_000, ...extras });
+  mockLaunch([mode, value], extras);
 
 beforeAll(async () => chmod(mock, 0o755));
 afterAll(async () => chmod(mock, 0o644));
@@ -17,7 +21,7 @@ describe('runXbox', () => {
   });
 
   it('supports a fixed version probe through argv', async () => {
-    const result = await runXbox({ executable: mock, argv: ['--version'], operation: 'read' });
+    const result = await mockLaunch(['--version']);
     expect(result).toMatchObject({ exitCode: 0, outcome: 'SUCCEEDED', stdout: '0.6.1\n' });
   });
 

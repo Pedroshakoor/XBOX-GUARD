@@ -3,3 +3,7 @@ dist/
 coverage/
 .DS_Store
 .cursor/skills/
+.pack-*/
+*.tgz
+evals/codex-isolated/
+evals/artifacts/

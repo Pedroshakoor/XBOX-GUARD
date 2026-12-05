@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { hostname, homedir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -54,27 +55,104 @@ export function verifyApproval(key: Buffer, record: PlanRecord): boolean {
   return typeof record.approval_mac === 'string' && equalHex(record.approval_mac, approvalMac(key, record));
 }
 
+const WINDOWS_SYSTEM_PRINCIPAL = 'NT AUTHORITY\\SYSTEM';
+
+function windowsWhoami(): string {
+  const result = spawnSync('whoami', [], { encoding: 'utf8', windowsHide: true, shell: false });
+  if (result.error || result.status !== 0) throw new Error('Cannot determine the Windows account for state storage ACL checks.');
+  const principal = result.stdout.trim();
+  if (!principal) throw new Error('Cannot determine the Windows account for state storage ACL checks.');
+  return principal;
+}
+
+function runIcacls(args: string[], context: string): void {
+  const result = spawnSync('icacls', args, { encoding: 'utf8', windowsHide: true, shell: false });
+  if (result.error || result.status !== 0) {
+    const detail = (result.stderr || result.stdout || result.error?.message || 'icacls failed').trim();
+    throw new Error(`${context}: ${detail}`);
+  }
+}
+
+function applyWindowsOwnerOnlyAcl(path: string, directory: boolean): void {
+  const principal = windowsWhoami();
+  const rights = directory ? '(OI)(CI)F' : 'F';
+  runIcacls([path, '/inheritance:r'], `Cannot set owner-only ACL on state path: ${path}`);
+  runIcacls([path, '/grant:r', `${principal}:${rights}`], `Cannot grant owner ACL on state path: ${path}`);
+  runIcacls([path, '/grant:r', `${WINDOWS_SYSTEM_PRINCIPAL}:${rights}`], `Cannot grant SYSTEM ACL on state path: ${path}`);
+}
+
+function windowsPrincipalMatches(candidate: string, owner: string): boolean {
+  const upper = candidate.toUpperCase();
+  const ownerUpper = owner.toUpperCase();
+  if (upper === ownerUpper) return true;
+  const ownerShort = ownerUpper.includes('\\') ? ownerUpper.slice(ownerUpper.indexOf('\\') + 1) : ownerUpper;
+  const candidateShort = upper.includes('\\') ? upper.slice(upper.indexOf('\\') + 1) : upper;
+  return candidateShort === ownerShort;
+}
+
+export function assertWindowsOwnerOnlyAcl(path: string): void {
+  const owner = windowsWhoami();
+  const result = spawnSync('icacls', [path], { encoding: 'utf8', windowsHide: true, shell: false });
+  if (result.error || result.status !== 0) throw new Error(`Cannot verify Windows ACL on state path: ${path}`);
+  const identities: string[] = [];
+  for (const line of result.stdout.split(/\r?\n/)) {
+    const match = line.trim().match(/^(.+?):\([^)]*\)/);
+    if (!match) continue;
+    const identity = match[1]!.trim();
+    if (identity) identities.push(identity);
+  }
+  if (identities.length === 0) throw new Error(`Cannot verify Windows ACL on state path: ${path}`);
+  for (const identity of identities) {
+    if (identity.toUpperCase() === WINDOWS_SYSTEM_PRINCIPAL) continue;
+    if (windowsPrincipalMatches(identity, owner)) continue;
+    throw new Error(`Unsafe state path ACL (not owner-only): ${path}`);
+  }
+}
+
+async function assertWindowsDirectoryDurability(path: string): Promise<void> {
+  const handle = await open(path, 'r');
+  try {
+    await handle.sync();
+  } catch {
+    throw new Error(`State directory durability could not be verified: ${path}`);
+  } finally {
+    await handle.close();
+  }
+}
+
 async function assertPrivateRegularFile(path: string): Promise<void> {
   const info = await lstat(path);
-  if (!info.isFile() || info.isSymbolicLink() || (info.mode & 0o077) !== 0 || (typeof process.getuid === 'function' && info.uid !== process.getuid())) {
+  if (!info.isFile() || info.isSymbolicLink()) throw new Error(`Unsafe state file permissions or ownership: ${path}`);
+  if (process.platform === 'win32') {
+    assertWindowsOwnerOnlyAcl(path);
+    return;
+  }
+  if ((info.mode & 0o077) !== 0 || (typeof process.getuid === 'function' && info.uid !== process.getuid())) {
     throw new Error(`Unsafe state file permissions or ownership: ${path}`);
   }
 }
 
 async function assertPrivateDirectory(path: string): Promise<void> {
-  if (process.platform === 'win32') throw new Error('State storage is disabled on Windows until owner-only ACL and directory durability checks are available.');
   const info = await lstat(path);
-  if (!info.isDirectory() || info.isSymbolicLink() || (info.mode & 0o077) !== 0 || (typeof process.getuid === 'function' && info.uid !== process.getuid())) throw new Error(`Unsafe state directory: ${path}`);
+  if (!info.isDirectory() || info.isSymbolicLink()) throw new Error(`Unsafe state directory: ${path}`);
+  if (process.platform === 'win32') {
+    assertWindowsOwnerOnlyAcl(path);
+    await assertWindowsDirectoryDurability(path);
+    return;
+  }
+  if ((info.mode & 0o077) !== 0 || (typeof process.getuid === 'function' && info.uid !== process.getuid())) throw new Error(`Unsafe state directory: ${path}`);
 }
 
 async function ensureDirectory(path: string): Promise<void> {
   await mkdir(path, { recursive: true, mode: 0o700 });
+  if (process.platform === 'win32') applyWindowsOwnerOnlyAcl(path, true);
   await assertPrivateDirectory(path);
 }
 
 async function createPrivateFile(path: string, contents: Buffer | string): Promise<void> {
   const handle = await open(path, 'wx', 0o600);
   try { await handle.writeFile(contents); await handle.sync(); } finally { await handle.close(); }
+  if (process.platform === 'win32') applyWindowsOwnerOnlyAcl(path, false);
 }
 
 async function atomicPrivateWrite(path: string, contents: string | Buffer): Promise<void> {
@@ -135,6 +213,7 @@ async function removeStaleLock(path: string): Promise<boolean> {
   let recovery;
   try { recovery = await open(recoveryPath, 'wx', 0o600); }
   catch (error) { if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false; throw error; }
+  if (process.platform === 'win32') applyWindowsOwnerOnlyAcl(recoveryPath, false);
   const recoveryIdentity = await recovery.stat();
   try {
   let before;
@@ -176,7 +255,12 @@ export async function withWriteLock<T>(dir: string, operation: () => Promise<T>,
     }
   }
   const identity = await handle.stat();
-  try { await handle.writeFile(JSON.stringify({ pid: process.pid, host: hostname(), token: randomBytes(16).toString('hex') })); await handle.sync(); return await operation(); }
+  try {
+    await handle.writeFile(JSON.stringify({ pid: process.pid, host: hostname(), token: randomBytes(16).toString('hex') }));
+    await handle.sync();
+    if (process.platform === 'win32') applyWindowsOwnerOnlyAcl(path, false);
+    return await operation();
+  }
   finally {
     await handle.close();
     const current = await lstat(path).catch(() => undefined);

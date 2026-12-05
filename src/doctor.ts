@@ -3,7 +3,8 @@ import { constants } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parsePolicy, loadInventory } from './policy.js';
+import { parseCliVersion } from './guard.js';
+import { loadInventory, parsePolicy } from './policy.js';
 import { redactText } from './redact.js';
 import { runXbox } from './runner.js';
 
@@ -93,12 +94,21 @@ async function runRead(executable: string, argv: string[], timeoutMs = 10_000, s
   return runXbox({ executable, argv, operation: 'read', timeoutMs, maxOutputBytes: 16 * 1024, ...(signal ? { signal } : {}) });
 }
 
+function inventoryForCliVersion(version: string): { inventory: ReturnType<typeof loadInventory> } | { error: string } {
+  try {
+    return { inventory: loadInventory(version) };
+  } catch (cause) {
+    const message = cause instanceof Error ? cause.message : String(cause);
+    return { error: message };
+  }
+}
+
 export async function runDoctor(options: DoctorOptions = {}): Promise<Record<string, unknown>> {
-  const inventory = loadInventory();
+  const defaultInventory = loadInventory();
   const executable = options.executable ?? process.env.XBOX_EXECUTABLE;
   const stateDir = options.stateDir ?? process.env.XBOX_GUARD_STATE_DIR ?? join(homedir(), '.xbox-guard');
   const report: Record<string, unknown> = {
-    cli: { status: 'unconfigured', supportedVersion: inventory.cliVersion },
+    cli: { status: 'unconfigured', supportedVersions: [defaultInventory.cliVersion] },
     policy: await policyStatus(stateDir),
     auth: { status: options.includeAuth ? 'unavailable' : 'skipped' },
     context: { status: options.includeContext ? 'skipped' : 'skipped' },
@@ -106,7 +116,7 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<Record<str
   };
   if (!executable) return report;
   if (!(await executableReady(executable))) {
-    report.cli = { status: 'not_found', supportedVersion: inventory.cliVersion };
+    report.cli = { status: 'not_found', supportedVersions: [defaultInventory.cliVersion] };
     if (options.includeAuth) report.auth = { status: 'unavailable', reason: 'Xbox CLI is not executable.' };
     if (options.includeContext) report.context = { status: 'unavailable', reason: 'Xbox CLI is not executable.' };
     if (options.checkInventory) report.inventory = { status: 'unavailable', reason: 'Xbox CLI is not executable.' };
@@ -114,12 +124,19 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<Record<str
   }
 
   const versionResult = await runRead(executable, ['--version', '--disable-telemetry'], 10_000, options.signal);
-  const match = /^\s*(?:xbox(?:\s+cli)?\s+)?v?(\d+\.\d+\.\d+)\s*$/i.exec(versionResult.stdout);
-  const version = match?.[1];
-  const supported = versionResult.outcome === 'SUCCEEDED' && !versionResult.truncated && version === inventory.cliVersion;
+  const version = parseCliVersion(versionResult.stdout);
+  const versionOk = versionResult.outcome === 'SUCCEEDED' && !versionResult.truncated && Boolean(version);
+  const resolved = versionOk && version ? inventoryForCliVersion(version) : null;
+  const inventory = resolved && 'inventory' in resolved ? resolved.inventory : null;
+  const supported = versionOk && Boolean(inventory);
   report.cli = supported
-    ? { status: 'available', version, supported: true }
-    : { status: 'unsupported_or_unavailable', version: version ?? null, supportedVersion: inventory.cliVersion };
+    ? { status: 'available', version, supported: true, inventoryVersion: inventory!.cliVersion }
+    : {
+      status: 'unsupported_or_unavailable',
+      version: version ?? null,
+      ...(resolved && 'error' in resolved ? { inventoryError: resolved.error } : {}),
+      supportedVersions: [defaultInventory.cliVersion],
+    };
 
   let signedIn: boolean | undefined;
   if ((options.includeAuth || options.includeContext) && supported) {
@@ -149,7 +166,7 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<Record<str
     if (!supported) report.inventory = { status: 'unavailable', reason: 'Supported Xbox CLI is unavailable.' };
     else {
       const checker = fileURLToPath(new URL('../scripts/check-inventory.mjs', import.meta.url));
-      const pinnedInventory = fileURLToPath(new URL('../inventory/commands.0.6.1.json', import.meta.url));
+      const pinnedInventory = fileURLToPath(new URL(`../inventory/commands.${version}.json`, import.meta.url));
       try {
         const result = await runXbox({ executable: process.execPath, argv: [checker, executable, pinnedInventory], operation: 'read', timeoutMs: 120_000, maxOutputBytes: 16 * 1024, ...(options.signal ? { signal: options.signal } : {}) });
         const detail = redactText((result.stderr || result.stdout).slice(0, 2000));

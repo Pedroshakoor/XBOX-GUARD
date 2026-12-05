@@ -5,7 +5,6 @@ import { basename, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(fileURLToPath(new URL('..', import.meta.url)));
-const VERSION = '0.6.1';
 const TIERS = ['READ', 'WRITE_NONPROD', 'WRITE_PROD', 'DESTRUCTIVE', 'LOCAL_PRIVILEGED', 'BLOCKED'];
 const RESERVED_AGENT_FLAGS = new Set([
   '--confirm', '--yes', '-y', '--no-input', '--output', '-o', '--skill',
@@ -108,7 +107,7 @@ function credentialStatus(security, types) {
   return 'unsupported';
 }
 
-function createPlayfabIndex(swaggerDir) {
+function createPlayfabIndex(swaggerDir, version) {
   const files = readdirSync(swaggerDir).filter((name) => name.endsWith('.swagger.json')).sort();
   if (files.length !== 20) fail(`Expected the 20 pinned PlayFab Swagger files; found ${files.length}.`);
   const specs = [];
@@ -182,7 +181,7 @@ function createPlayfabIndex(swaggerDir) {
   }
   return {
     schemaVersion: 1,
-    cliVersion: VERSION,
+    cliVersion: version,
     source: {
       repository: PLAYFAB_REPO,
       commit: PLAYFAB_COMMIT,
@@ -264,7 +263,7 @@ function nativeConfirmation(command) {
   return { mode: 'unknown', options: [], reason: 'Safety wording does not establish native confirmation behavior.', evidence: safety };
 }
 
-function simpleRule(command) {
+function simpleRule(command, version) {
   const p = command.path;
   const name = p.join(' ');
   const safety = command.safety ?? '';
@@ -413,14 +412,20 @@ function simpleRule(command) {
         evidence: safety,
       },
       verifyRead: { path: null, reason: 'API-specific read-back is not uniform; the safe subset is read-only.' },
-      playfabIndex: 'playfab-api-operations.0.6.1.json',
-      playfabReadAllowlist: 'playfab-read-allowlist.0.6.1.json',
+      playfabIndex: `playfab-api-operations.${version}.json`,
+      playfabReadAllowlist: `playfab-read-allowlist.${version}.json`,
       bodyPolicy: 'omit-only',
     };
   }
 
   if (['context set', 'context unset', 'context profile delete', 'pc sandbox set', 'pc sandbox launch-apps'].includes(name)) {
     return blocked(command, 'MAIN_PLAN classifies this as LOCAL_PRIVILEGED and v1 does not expose it.', 'LOCAL_PRIVILEGED');
+  }
+  if (name === 'auth status') {
+    return manual('READ', [], [],
+      ['MAIN_PLAN §2: xbox auth status --output json-compact exits 0 with {"signedIn":false} when signed out; nonzero means it could not check.', 'Read-only auth posture check; no title or seller targeting required.'],
+      { path: null, reason: 'Re-running auth status is the verification read for this path.' },
+      { mode: 'none', options: [], reason: 'MAIN_PLAN §2 documents a read-only JSON status check with no confirmation behavior.', evidence: 'MAIN_PLAN §2' });
   }
   if (['auth login', 'auth logout', 'upgrade', 'feedback', 'completion'].includes(name)) {
     return blocked(command, 'MAIN_PLAN explicitly blocks interactive authentication, upgrades, feedback, and completion passthrough.', 'BLOCKED');
@@ -455,16 +460,19 @@ function main() {
   if (args.length < 2 || args.length > 3) fail('Pass a Help snapshot, pinned PlayFab Swagger directory, and optional docs directory.');
   const [snapshotFile, swaggerDir, docsDir] = args.map((arg) => resolve(arg));
   const snapshot = JSON.parse(readFileSync(snapshotFile, 'utf8'));
-  if (snapshot.cliVersion !== VERSION) fail(`This reviewed policy is pinned to xbox ${VERSION}; snapshot says ${snapshot.cliVersion}.`);
+  if (typeof snapshot.cliVersion !== 'string' || !/^\d+\.\d+\.\d+$/.test(snapshot.cliVersion)) {
+    fail(`Help snapshot cliVersion is invalid: ${JSON.stringify(snapshot.cliVersion)}.`);
+  }
+  const VERSION = snapshot.cliVersion;
   if (!Array.isArray(snapshot.commands)) fail('Help snapshot is missing its commands array.');
   const sourcePaths = new Set();
-  const operationsIndex = createPlayfabIndex(swaggerDir);
+  const operationsIndex = createPlayfabIndex(swaggerDir, VERSION);
   const curated = new Set(PLAYFAB_READS.map((entry) => entry.path));
   const commands = snapshot.commands.map((command) => {
     const key = keyOf(command.path);
     if (sourcePaths.has(key)) fail(`Duplicate Help path ${pathText(command.path)}.`);
     sourcePaths.add(key);
-    const policy = simpleRule(command);
+    const policy = simpleRule(command, VERSION);
     assertPolicy(command, policy);
     const evidence = command.safety ?? '';
     return {
@@ -517,8 +525,8 @@ function main() {
         repository: PLAYFAB_REPO,
         commit: PLAYFAB_COMMIT,
         commitDate: '2026-11-19T03:06:57Z',
-        operationIndex: 'playfab-api-operations.0.6.1.json',
-        readAllowlist: 'playfab-read-allowlist.0.6.1.json',
+        operationIndex: `playfab-api-operations.${VERSION}.json`,
+        readAllowlist: `playfab-read-allowlist.${VERSION}.json`,
       },
     },
     outcomePolicy: {
@@ -542,9 +550,9 @@ function main() {
   if (readAllowlist.operations.some((entry) => entry.credentialStatus !== 'cli-supported')) fail('Read allowlist contains an unsupported credential operation.');
 
   const targets = [
-    ['commands.0.6.1.json', commandsIndex],
-    ['playfab-api-operations.0.6.1.json', operationsIndex],
-    ['playfab-read-allowlist.0.6.1.json', readAllowlist],
+    [`commands.${VERSION}.json`, commandsIndex],
+    [`playfab-api-operations.${VERSION}.json`, operationsIndex],
+    [`playfab-read-allowlist.${VERSION}.json`, readAllowlist],
   ];
   for (const [file, data] of targets) writeFileSync(join(ROOT, 'inventory', file), `${JSON.stringify(data, null, 2)}\n`);
   process.stdout.write(`Wrote ${commandsIndex.counts.commandsAndGroups} paths (${commandsIndex.counts.executableCommands} executable); ${commandsIndex.counts.supportedCommands} enabled; ${operationsIndex.counts.operations} PlayFab operations; ${readAllowlist.operations.length} curated reads.\n`);

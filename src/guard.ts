@@ -14,6 +14,12 @@ export interface GuardOptions { stateDir?: string; executable: string }
 export interface GuardResult { outcome: RunResult['outcome']; untrusted_data: string; stderr: string; truncated: boolean; exitCode: number | null; retryAfterSeconds?: number }
 
 function error(message: string): never { throw new Error(message); }
+
+export function parseCliVersion(stdout: string): string | undefined {
+  const match = /^\s*(?:xbox(?:\s+cli)?\s+)?v?(\d+\.\d+\.\d+)\s*$/i.exec(stdout);
+  return match?.[1];
+}
+
 function safeSourceVersion(value: unknown): value is string { return typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(value); }
 function optionValue(argv: readonly string[], option: string): string | undefined {
   const index = argv.indexOf(option);
@@ -101,15 +107,24 @@ export class XboxGuard {
 
   private async verifyExecutableVersion(signal?: AbortSignal): Promise<void> {
     const result = await runXbox({ executable: this.executable, argv: ['--version'], operation: 'read', timeoutMs: this.store.policy.timeouts.commandMs, maxOutputBytes: 4096, ...(signal ? { signal } : {}) });
-    const match = /^\s*(?:xbox(?:\s+cli)?\s+)?v?(\d+\.\d+\.\d+)\s*$/i.exec(result.stdout);
-    if (result.outcome !== 'SUCCEEDED' || result.truncated || !match || match[1] !== this.cliVersion) error('Configured Xbox executable version does not match the pinned inventory.');
+    const version = parseCliVersion(result.stdout);
+    if (result.outcome !== 'SUCCEEDED' || result.truncated || !version || version !== this.cliVersion) {
+      error('Configured Xbox executable version does not match the pinned inventory.');
+    }
   }
 
   static async create(options: GuardOptions): Promise<XboxGuard> {
     checkExecutable(options.executable);
-    const inventory = loadInventory();
+    const probe = await runXbox({ executable: options.executable, argv: ['--version'], operation: 'read', timeoutMs: 10_000, maxOutputBytes: 4096 });
+    const cliVersion = parseCliVersion(probe.stdout);
+    if (probe.outcome !== 'SUCCEEDED' || probe.truncated || !cliVersion) error('Configured Xbox executable version could not be determined.');
+    let inventory: Inventory;
+    try {
+      inventory = loadInventory(cliVersion);
+    } catch {
+      error(`No command inventory for Xbox CLI ${cliVersion}.`);
+    }
     const store = await openStateDir(options.stateDir);
-    const cliVersion = inventory.cliVersion;
     const guard = new XboxGuard(store, options.executable, inventory, cliVersion);
     await guard.verifyExecutableVersion();
     const interrupted = await markInterruptedPlansUnknown(store.dir);

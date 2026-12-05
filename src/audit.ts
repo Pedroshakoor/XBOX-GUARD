@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { open, lstat, readFile, rename, readdir, unlink, type FileHandle } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { dirname } from 'node:path';
-import { canonicalJson, readKey, withWriteLock } from './store.js';
+import { assertWindowsOwnerOnlyAcl, canonicalJson, readKey, withWriteLock } from './store.js';
 import { redactArgs, redactText } from './redact.js';
 
 export interface AuditEvent {
@@ -59,11 +59,20 @@ function safeEqual(left: string, right: string): boolean {
 }
 function logPath(dir: string, segment: number): string { return join(dir, segment === 0 ? 'audit.jsonl' : `audit.${segment}.jsonl`); }
 
+function assertPrivateAuditFileStats(info: Awaited<ReturnType<typeof lstat>>, path: string, unsafeMessage: string): void {
+  if (!info.isFile() || info.isSymbolicLink()) throw new Error(unsafeMessage);
+  if (process.platform === 'win32') {
+    assertWindowsOwnerOnlyAcl(path);
+    return;
+  }
+  if (typeof info.mode === 'bigint') throw new Error(unsafeMessage);
+  if ((info.mode & 0o077) !== 0 || (typeof process.getuid === 'function' && info.uid !== process.getuid())) throw new Error(unsafeMessage);
+}
+
 async function privateHead(dir: string): Promise<void> {
   const path = join(dir, 'audit.head');
   try {
-    const info = await lstat(path);
-    if (!info.isFile() || info.isSymbolicLink() || (info.mode & 0o077) !== 0 || (typeof process.getuid === 'function' && info.uid !== process.getuid())) throw new Error('Unsafe audit head permissions or ownership.');
+    assertPrivateAuditFileStats(await lstat(path), path, 'Unsafe audit head permissions or ownership.');
   } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
 }
 
@@ -96,8 +105,7 @@ async function readHead(dir: string): Promise<AuditHead | undefined> {
 }
 
 async function assertPrivateLog(path: string): Promise<void> {
-  const info = await lstat(path);
-  if (!info.isFile() || info.isSymbolicLink() || (info.mode & 0o077) !== 0 || (typeof process.getuid === 'function' && info.uid !== process.getuid())) throw new Error('Unsafe audit log permissions or ownership.');
+  assertPrivateAuditFileStats(await lstat(path), path, 'Unsafe audit log permissions or ownership.');
 }
 
 async function readLastJsonlLine(path: string, activeBytes: number): Promise<string> {
@@ -144,7 +152,7 @@ async function verifyAppendHead(dir: string, head: AuditHead): Promise<void> {
     return;
   }
   const logInfo = await lstat(currentPath);
-  if (!logInfo.isFile() || logInfo.isSymbolicLink() || (logInfo.mode & 0o077) !== 0 || (typeof process.getuid === 'function' && logInfo.uid !== process.getuid())) throw new Error('Unsafe audit log permissions or ownership.');
+  assertPrivateAuditFileStats(logInfo, currentPath, 'Unsafe audit log permissions or ownership.');
   if (logInfo.size !== head.active_bytes) throw new Error('Audit tail length does not match its authenticated head.');
   if (committedHeadMacByDir.get(dir) === head.mac) return;
   const line = await readLastJsonlLine(currentPath, head.active_bytes);

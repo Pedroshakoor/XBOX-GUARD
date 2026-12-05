@@ -1,4 +1,5 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
 export type Tier =
   | 'READ'
@@ -135,7 +136,9 @@ export function parsePolicy(raw: unknown): Policy {
   const unknown = Object.keys(raw).filter((key) => !expected.has(key));
   if (unknown.length) return failPolicy(`unknown key(s): ${unknown.join(', ')}`);
   if (raw.schemaVersion !== 1) return failPolicy('schemaVersion must be 1');
-  if (typeof raw.cliVersion !== 'string' || raw.cliVersion !== '0.6.1') return failPolicy('cliVersion must match the pinned 0.6.1 inventory');
+  if (typeof raw.cliVersion !== 'string' || !commandInventoryExists(raw.cliVersion)) {
+    return failPolicy('cliVersion must match a shipped command inventory file');
+  }
 
   const allowedSellers = stringList(raw.allowedSellers, 'allowedSellers');
   const allowedTitleIds = stringList(raw.allowedTitleIds, 'allowedTitleIds');
@@ -174,10 +177,16 @@ export function parsePolicy(raw: unknown): Policy {
   };
 }
 
-/** Loads the pinned inventory and the exact curated PlayFab API read allowlist. */
-export function loadInventory(): Inventory {
-  const inventory = JSON.parse(readFileSync(new URL('../inventory/commands.0.6.1.json', import.meta.url), 'utf8')) as Inventory;
-  const playfabReadAllowlist = JSON.parse(readFileSync(new URL('../inventory/playfab-read-allowlist.0.6.1.json', import.meta.url), 'utf8')) as PlayFabReadAllowlist;
+function commandInventoryExists(cliVersion: string): boolean {
+  return existsSync(fileURLToPath(new URL(`../inventory/commands.${cliVersion}.json`, import.meta.url)));
+}
+
+/** Loads the mock-test default (0.6.1) or an explicit CLI version inventory. */
+export function loadInventory(cliVersion = '0.6.1'): Inventory {
+  if (!commandInventoryExists(cliVersion)) throw new Error(`No command inventory for Xbox CLI ${cliVersion}.`);
+  const inventory = JSON.parse(readFileSync(new URL(`../inventory/commands.${cliVersion}.json`, import.meta.url), 'utf8')) as Inventory;
+  const playfabReadAllowlist = JSON.parse(readFileSync(new URL(`../inventory/playfab-read-allowlist.${cliVersion}.json`, import.meta.url), 'utf8')) as PlayFabReadAllowlist;
+  if (inventory.cliVersion !== cliVersion) throw new Error(`Command inventory version ${inventory.cliVersion} does not match ${cliVersion}.`);
   return { ...inventory, playfabReadAllowlist };
 }
 
