@@ -2,6 +2,25 @@
 
 ## Latest completed run
 
+Same product code as `2ea4501`. The commit only changed the test report. The 10 ms check is not stable: Ubuntu Node 20 and macOS Node 20 passed the previous run and failed this one.
+
+| Field | Value |
+| --- | --- |
+| Commit | `5997717` (test-report update only) |
+| Run | https://github.com/Pedroshakoor/XBOX-GUARD/actions/runs/47579809159 |
+| Conclusion | **failure** |
+| inventory drift | **success** |
+| `test (ubuntu-latest, Node 26)` | **success** |
+| `test (ubuntu-latest, Node 20)` | **failure** — audit append p99 **19.7 ms** (limit 10 ms) |
+| `test (macos-latest, Node 20)` | **failure** — audit append p99 **43.5 ms** |
+| `test (macos-latest, Node 26)` | **failure** — audit append p99 **11.4 ms** |
+| `test (windows-latest, Node 20)` | **failure** — audit append p99 **173.4 ms** |
+| `test (windows-latest, Node 26)` | **failure** — audit append p99 **89.8 ms** |
+
+Every test failure on this run was the 10 ms audit-append assertion. `file.sync()` stayed in place.
+
+## Previous run (three full-suite passes)
+
 | Field | Value |
 | --- | --- |
 | Commit | `2ea4501` (audit lock wait raised to 60 seconds) |
