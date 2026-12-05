@@ -3,7 +3,7 @@
 **Run date:** 2026-12-06 (re-run after `auth status` READ classification)  
 **Agent:** agency-worker (Composer 2.5)  
 **Temp state dir (outside repo):** `/var/folders/_f/7kws_nf97d5d4dns8j_ppbq80000gn/T/tmp.NCqlvS6SGp` (removed at operator discretion; not committed)  
-**Guard build:** `dist/` from prior `tsc` (this session did not rebuild; `src/audit.ts` has an unrelated compile error)  
+**Guard build:** `dist/` from the tree at the time of the smoke. The `src/audit.ts` type error noted during that session was fixed before later commits.  
 **Shipped inventories:** `0.6.1` (mock tests), `0.7.1` (real CLI)
 
 ## CLI discovery and install

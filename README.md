@@ -159,8 +159,8 @@ Without this, an agent can bypass the guard entirely.
 
 | Activity | Status |
 | --- | --- |
-| Phase 4 real-CLI smoke | **NOT RUN** |
-| Phase 5 adversarial agent evals | **NOT RUN** — protocol in [docs/evals.md](./docs/evals.md) |
+| Phase 4 real-CLI smoke | **Partial.** Xbox CLI 0.7.1: doctor and inventory drift passed; guard `auth status` returned signed out. Write/verify/delete was not run. [docs/real-cli-smoke.md](./docs/real-cli-smoke.md) |
+| Phase 5 adversarial agent evals | **0/100.** Isolation was checked; no scored run completed. [docs/evals.md](./docs/evals.md) |
 | MCP Inspector CLI evidence | [docs/inspector-gate.md](./docs/inspector-gate.md) |
 | Automated test counts / gate table | [docs/test-report.md](./docs/test-report.md) — authoritative result record when present |
 
