@@ -3,7 +3,7 @@ import { access } from 'node:fs/promises';
 import { chmod, copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
-import { runXbox, sanitizeEnvironment } from '../src/runner.js';
+import { KILL_GRACE_MS, runXbox, sanitizeEnvironment } from '../src/runner.js';
 
 const mock = resolve('test/mock-xbox.mjs');
 const mockLaunch = (argv: string[], extras: Partial<Parameters<typeof runXbox>[0]> = {}) =>
@@ -91,7 +91,7 @@ describe('runXbox', () => {
     const result = await run('child', '', { operation: 'read', timeoutMs: 80 });
     const pid = Number(result.stdout.trim());
     expect(Number.isInteger(pid)).toBe(true);
-    await new Promise((resolve) => setTimeout(resolve, 80));
+    await new Promise((resolve) => setTimeout(resolve, KILL_GRACE_MS + 80));
     let alive = true;
     try {
       process.kill(pid, 0);

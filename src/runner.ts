@@ -4,7 +4,7 @@ import { join, isAbsolute } from 'node:path';
 
 const DEFAULT_TIMEOUT_MS = 120_000;
 const DEFAULT_MAX_OUTPUT_BYTES = 100 * 1024;
-const KILL_GRACE_MS = 250;
+export const KILL_GRACE_MS = 250;
 
 export type RunOperation = 'read' | 'write';
 export type RunOutcome = 'SUCCEEDED' | 'FAILED' | 'UNKNOWN_OUTCOME';
@@ -190,6 +190,48 @@ function sendSignalToTree(child: ChildProcess, signal: NodeJS.Signals): string |
   }
 }
 
+function listDirectChildPids(parentPid: number): { pids: number[]; error?: string } {
+  const result = spawnSync('pgrep', ['-P', String(parentPid)], {
+    encoding: 'utf8',
+    shell: false,
+  });
+  if (result.error) {
+    const code = (result.error as NodeJS.ErrnoException).code;
+    return { pids: [], error: `Could not list Xbox child processes (${code ?? 'unknown error'}).` };
+  }
+  if (result.status !== 0 && result.status !== 1) {
+    return { pids: [], error: `Could not list Xbox child processes (exit ${result.status}).` };
+  }
+  const pids = (result.stdout ?? '')
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => Number(line))
+    .filter((pid) => Number.isInteger(pid) && pid > 0);
+  return { pids };
+}
+
+function sendSignalToDirectChildren(parentPid: number, signal: NodeJS.Signals): string | undefined {
+  const { pids, error } = listDirectChildPids(parentPid);
+  if (error) return error;
+  for (const pid of pids) {
+    try {
+      process.kill(pid, signal);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === 'ESRCH') continue;
+      return `Could not signal an Xbox child process (${code ?? 'unknown error'}).`;
+    }
+  }
+  return undefined;
+}
+
+function sendSignalToPosixTree(child: ChildProcess, signal: NodeJS.Signals): string | undefined {
+  const childError = child.pid ? sendSignalToDirectChildren(child.pid, signal) : undefined;
+  const groupError = sendSignalToTree(child, signal);
+  return groupError ?? childError;
+}
+
 export async function runXbox(options: RunOptions): Promise<RunResult> {
   const invalid = optionError(options);
   if (invalid) return failedResult(invalid, options.operation);
@@ -272,9 +314,9 @@ export async function runXbox(options: RunOptions): Promise<RunResult> {
         }
         return;
       }
-      terminationError = sendSignalToTree(child, 'SIGTERM');
+      terminationError = sendSignalToPosixTree(child, 'SIGTERM');
       forceKillTimer = setTimeout(() => {
-        const forceError = sendSignalToTree(child, 'SIGKILL');
+        const forceError = sendSignalToPosixTree(child, 'SIGKILL');
         terminationError ??= forceError;
       }, KILL_GRACE_MS);
     };
