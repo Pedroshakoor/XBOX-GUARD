@@ -2,7 +2,7 @@
 
 ## Runtime / authorization
 
-1. Is the Xbox CLI authenticated on this machine, and is a throwaway non-production title/sandbox available? No `auth status` call or account/title inspection was made. Follow MAIN_PLAN §3 default: assume no signed-in CLI and no disposable target until the human says otherwise.
+1. Is the Xbox CLI authenticated on this machine, and is a throwaway non-production title/sandbox available? On 2026-12-06 the installed CLI was 0.7.1 and guard-mediated `auth status` returned `{"signedIn":false}`. No disposable non-production target has been identified. Real writes stay unrun until the human consents and a target is verified.
 2. Resolve the architecture for independently authenticated human approval before Phase 2: MCP tool annotations are client hints, and a model-supplied `confirm` field is not independent approval.
 3. Define target identity pinned into each approved plan (seller/title/sandbox/PlayFab title) and prevent ambient context changes between review and execute.
 4. Define audit redaction and fail-closed behavior if durable append or integrity verification fails. Competitor code suppresses audit-write errors; proposed guard should require successful audit persistence before execution.
@@ -23,4 +23,4 @@
 10. Build a complete inventory from CLI Help and current docs, including additional destructive `playfab` and `xbl` commands, broad title/account scope, and cross-sandbox/global-storage effects. Do not copy forward the plan's static confirmation list as exhaustive.
 11. Verify current package metadata, Node LTS, SDK APIs and official registry publication prerequisites again when implementation/publishing begins. Current reports: Node 26.14.0 is LTS; machine has Node 24.14.0; `@modelcontextprotocol/sdk` v1.32.2 was reported current at the Phase 0 check.
 12. Do not treat a passing environment/viability recon as a passed test suite, real-CLI write validation, adversarial evaluation, packaging check or publish authorization.
-13. The current `playtest create` Help accepts seller selection plus `--store-id` or `--title-id`, but has no sandbox selector. The Phase 4 non-production-sandbox playtest write cycle cannot be scoped as written from this command contract; leave real writes NOT RUN unless a disposable title/package target and its sandbox relationship are independently verified and the user explicitly consents. No sign-in status was checked, so the real write smoke remains NOT RUN; use mocks by default.
+13. The shipped 0.7.1 inventory for `playtest create` has seller, store, and title selectors and no sandbox flag. The non-production playtest write cannot be scoped from that command alone. Real writes stay unrun. `auth status` was checked on 2026-12-06 and the CLI was signed out.
