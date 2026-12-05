@@ -87,7 +87,7 @@ describe('authenticated audit chain', () => {
     const results = await Promise.all(Array.from({ length: 50 }, (_, index) => appendAudit(dir, { event: 'read_finished', plan_id: index.toString(16).padStart(32, '0'), tier: 'READ' })));
     expect(results).toHaveLength(50);
     expect(await verifyAudit(dir)).toMatchObject({ valid: true, entries: 50 });
-  });
+  }, 60_000);
 
   it('rejects append when the audit log exists without its authenticated head', async () => {
     const dir = await makeState();

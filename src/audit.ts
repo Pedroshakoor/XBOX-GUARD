@@ -18,7 +18,7 @@ export interface AuditEntry extends AuditEvent { ts: string; prev_hash: string; 
 interface AuditHead { segment: number; active_bytes: number; last_hash: string; entries: number; mac: string }
 const ZERO_HASH = '0'.repeat(64);
 const ROTATE_AT = 50 * 1024 * 1024;
-const AUDIT_LOCK_WAIT_MS = 10_000;
+const AUDIT_LOCK_WAIT_MS = 60_000;
 const auditKeyByDir = new Map<string, Buffer>();
 const committedHeadMacByDir = new Map<string, string>();
 const privateHeadOkDirs = new Set<string>();
