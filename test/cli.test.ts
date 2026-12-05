@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { createPlan, initStateDir, canonicalArgvHash, readKey, readPlan, verifyApproval, writePlan } from '../src/store.js';
 import { appendAudit } from '../src/audit.js';
 import { runCli } from '../src/cli.js';
+import { installMockExecutable } from './mock-executable.js';
 
 const roots: string[] = [];
 const cliPath = join(process.cwd(), 'dist', 'cli.js');
@@ -58,7 +59,11 @@ describe('sandbox-change-guard CLI', () => {
     const stateDir = join(root, 'state');
     const io = capture();
     expect(await runCli(['--state-dir', stateDir, 'init'], io.output)).toBe(0);
-    expect(JSON.parse(io.stdout())).toMatchObject({ initialized: true, state_dir: stateDir, policy: { autoApprove: [] } });
+    expect(JSON.parse(io.stdout())).toMatchObject({
+      initialized: true,
+      state_dir: stateDir,
+      policy: { autoApprove: [], cliVersion: '0.6.1' },
+    });
     expect(io.stdout()).not.toContain('"key"');
     expect((await readFile(join(stateDir, 'key'))).length).toBe(32);
   });
@@ -158,6 +163,39 @@ sys.exit(os.waitstatus_to_exitcode(status))
     expect(approved.approval_method).toBe('human-terminal');
     expect(verifyApproval(await readKey(stateDir), approved)).toBe(true);
     expect(completed.stdout).not.toContain(approved.approval_mac!);
+  });
+
+  it('pins policy cliVersion from --xbox when the mock reports 0.6.1', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sandbox-change-guard-init-mock-'));
+    roots.push(root);
+    const stateDir = join(root, 'state');
+    const executable = await installMockExecutable(root);
+    const io = capture();
+    expect(await runCli(['--state-dir', stateDir, '--xbox', executable, 'init'], io.output)).toBe(0);
+    expect(JSON.parse(io.stdout())).toMatchObject({ policy: { cliVersion: '0.6.1' } });
+  });
+
+  it('pins policy cliVersion from --xbox when the executable reports 0.7.1', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sandbox-change-guard-init-071-'));
+    roots.push(root);
+    const stateDir = join(root, 'state');
+    const script = `#!/usr/bin/env node\nif (process.argv.includes('--version')) process.stdout.write('0.7.1');\n`;
+    const executable = await installMockExecutable(root, { script });
+    const io = capture();
+    expect(await runCli(['--state-dir', stateDir, '--xbox', executable, 'init'], io.output)).toBe(0);
+    expect(JSON.parse(io.stdout())).toMatchObject({ policy: { cliVersion: '0.7.1' } });
+  });
+
+  it('refuses init when --xbox reports an unsupported CLI version and leaves no policy', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sandbox-change-guard-init-unsupported-'));
+    roots.push(root);
+    const stateDir = join(root, 'state');
+    const script = `#!/usr/bin/env node\nif (process.argv.includes('--version')) process.stdout.write('9.9.9');\n`;
+    const executable = await installMockExecutable(root, { script });
+    const io = capture();
+    expect(await runCli(['--state-dir', stateDir, '--xbox', executable, 'init'], io.output)).toBe(1);
+    expect(io.stderr()).toMatch(/version mismatch/i);
+    expect(existsSync(join(stateDir, 'policy.json'))).toBe(false);
   });
 
   it('fails closed on doctor when Xbox CLI is not configured', async () => {

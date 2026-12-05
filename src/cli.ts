@@ -8,7 +8,9 @@ import { isAbsolute, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { runDoctor } from './doctor.js';
 import { appendAuditLocked, verifyAudit } from './audit.js';
-import { createGuard } from './guard.js';
+import { createGuard, parseCliVersion } from './guard.js';
+import { inventoryVersionMismatchMessage, loadInventory } from './policy.js';
+import { runXbox } from './runner.js';
 import { redactArgs, redactText } from './redact.js';
 import { approvalMac, canonicalJson, initStateDir, listPlans, openStateDir, readKey, readPlan, withWriteLock, writePlan } from './store.js';
 import type { PlanRecord } from './store.js';
@@ -160,7 +162,41 @@ export async function runCli(argv = process.argv.slice(2), output: CliOutput = {
     switch (parsed.command) {
       case 'init': {
         requireArgs(parsed.args, 0, 'init');
-        const store = await initStateDir(parsed.stateDir);
+        let initPolicy: unknown | undefined;
+        if (parsed.executable) {
+          const probe = await runXbox({
+            executable: parsed.executable,
+            argv: ['--version'],
+            operation: 'read',
+            timeoutMs: 10_000,
+            maxOutputBytes: 4096,
+          });
+          const cliVersion = parseCliVersion(probe.stdout);
+          if (probe.outcome !== 'SUCCEEDED' || probe.truncated || !cliVersion) {
+            throw new Error('Configured Xbox executable version could not be determined.');
+          }
+          try {
+            loadInventory(cliVersion);
+          } catch {
+            throw new Error(inventoryVersionMismatchMessage(cliVersion));
+          }
+          initPolicy = {
+            schemaVersion: 1,
+            cliVersion,
+            allowedSellers: [],
+            allowedTitleIds: [],
+            allowedPlayFabTitleIds: [],
+            allowedStoreIds: [],
+            allowedSandboxes: [],
+            verifiedNonprodSandboxes: [],
+            autoApprove: [],
+            timeouts: { commandMs: 30_000 },
+            outputCapBytes: 100_000,
+          };
+        }
+        const store = initPolicy !== undefined
+          ? await initStateDir(parsed.stateDir, initPolicy)
+          : await initStateDir(parsed.stateDir);
         printJson(output.stdout, { initialized: true, state_dir: store.dir, policy: store.policy });
         return 0;
       }
