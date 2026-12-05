@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { access } from 'node:fs/promises';
 import { chmod, copyFile, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -126,34 +127,38 @@ describe('runXbox', () => {
     const dir = await mkdtemp(join(tmpdir(), 'xbox-cmd-'));
     const outFile = join(dir, 'args.txt');
     const script = join(dir, 'echo-args.cmd');
+    const captureMjs = join(dir, 'capture-argv.mjs');
+    const nodeExe = process.execPath;
+    await writeFile(
+      captureMjs,
+      [
+        "import { writeFileSync } from 'node:fs';",
+        'const outFile = process.argv[2];',
+        'const lines = process.argv.slice(3);',
+        "writeFileSync(outFile, `${lines.join('\\n')}${lines.length ? '\\n' : ''}`, 'utf8');",
+      ].join('\n'),
+      'utf8',
+    );
     const lines = [
       '@echo off',
-      'setlocal EnableDelayedExpansion',
-      'set "OUT=%~1"',
-      'set "_2=%~2"',
-      'set "_3=%~3"',
-      'set "_4=%~4"',
-      'set "_5=%~5"',
-      'set "_6=%~6"',
-      '>"!OUT!" echo !_2!',
-      '>>"!OUT!" echo !_3!',
-      '>>"!OUT!" echo !_4!',
-      '>>"!OUT!" echo !_5!',
-      '>>"!OUT!" echo !_6!',
-      'exit /b 0',
+      `"${nodeExe.replace(/"/g, '""')}" "${captureMjs.replace(/"/g, '""')}" %*`,
+      'exit /b %ERRORLEVEL%',
     ];
     await writeFile(script, `${lines.join('\r\n')}\r\n`, 'utf8');
-    const argv = [outFile, 'has space', '&', '^', '"quote"'];
+    const forwarded = ['has space', '&', '^', '"quote"'];
+    const argv = [outFile, ...forwarded];
     try {
       const result = await runXbox({ executable: script, argv, operation: 'read', timeoutMs: 5_000 });
       expect(result).toMatchObject({ exitCode: 0, outcome: 'SUCCEEDED' });
       const written = (await readFile(outFile, 'utf8')).replace(/\r\n/g, '\n').trimEnd();
-      expect(written.split('\n')).toEqual(argv.slice(1));
+      expect(written.split('\n')).toEqual(forwarded);
 
-      const blocked = await runXbox({ executable: script, argv: [outFile, '%PATH%'], operation: 'read', timeoutMs: 2_000 });
+      const percentOut = join(dir, 'percent-blocked.txt');
+      const blocked = await runXbox({ executable: script, argv: [percentOut, '%PATH%'], operation: 'read', timeoutMs: 2_000 });
       expect(blocked.outcome).toBe('FAILED');
       expect(blocked.error).toMatch(/%/);
       expect(blocked.exitCode).toBeNull();
+      await expect(access(percentOut)).rejects.toMatchObject({ code: 'ENOENT' });
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
