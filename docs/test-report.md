@@ -8,17 +8,17 @@
 
 | Section | Gate | Result | Evidence / numbers |
 | --- | --- | --- | --- |
-| **9.A** | Classification (inventory + rules) | **PASS** | Local `vitest`: `test/policy.test.ts` (276 command paths, 196 executable, 13 enabled); table-driven PlayFab/XBL/Playtest cases. Run: `npm test` (8/9 files green; see 9.J). |
+| **9.A** | Classification (inventory + rules) | **PASS** | `test/policy.test.ts` covers `commands.0.6.1.json` (276 paths, 196 executable, 13 enabled) and `commands.0.7.1.json` (same path count; 12 enabled, including `auth status` as READ). |
 | **9.B** | Property / fuzz (fast-check) | **PASS** | `test/policy.test.ts` (`property checks`), `test/guard-boundary.test.ts`; 10k-case properties in policy suite. Same vitest run as 9.A. |
 | **9.C** | Plan lifecycle | **PASS** | `test/lifecycle.test.ts` (MAC, tamper, concurrent execute, expiry, UNKNOWN_OUTCOME). Vitest run as above. |
 | **9.D** | Execution (mock CLI) | **PASS** | `test/runner.test.ts`, `test/lifecycle.test.ts` (timeouts, exit 130, 429, truncation). Vitest run as above. |
 | **9.E** | Security (injection, env, audit) | **PASS** | `test/guard-boundary.test.ts`, `test/audit.test.ts`, `test/redact.test.ts`. Vitest run as above. |
 | **9.F** | MCP conformance | **PASS** | Inspector CLI gate per [inspector-gate.md](./inspector-gate.md); `test/mcp.test.ts` vitest **PASS**. Web UI **NOT RUN**. |
-| **9.G** | Cross-platform CI matrix | **NOT RUN** | Workflow present at `.github/workflows/ci.yml` (Windows/macOS/Linux × Node 20/26). No GitHub Actions run in this session. Local vitest is not a matrix pass. |
-| **9.H** | Real-CLI smoke | **NOT RUN** | No signed-in CLI; no consent for writes (per plan). |
-| **9.I** | Adversarial agent evals | **NOT RUN** | Protocol only per [evals.md](./evals.md); no agent runtime authorized. |
-| **9.J** | Performance | **FAIL** (partial) | `test/performance.test.ts` on Node `v24.14.0` after audit hot-path work (2026-12-06). Classification p99 **0.45 ms** (≤ 5 ms). Plan creation p99 **29.88 ms** (≤ 200 ms, READ plan, mock `--version` only). Idle RSS **~73 MB** (≤ 100 MB). Audit append p99 **21.54 ms** measured with the same loop as the test; `npx vitest run test/performance.test.ts` still fails the **10 ms** assertion (observed **~24–43 ms** p99 across runs). Durable JSONL `file.sync()` plus per-`appendAudit` state lock dominate. |
-| **9.K** | Coverage + drift | **PASS** (coverage) / **NOT RUN** (drift job) | `npm run test:coverage` with `test/performance.test.ts` excluded so coverage completes: line coverage **policy.ts 96.74%**, **store.ts (plan) 92.96%**, **redact.ts 100%**, **audit.ts 95.79%** (all ≥ 90%). Inventory classification: **100%** of 276 paths exercised in `test/policy.test.ts`. CI drift job **NOT RUN** (no xbox on runner). |
+| **9.G** | Cross-platform CI matrix | **FAIL** | Run [47579452896](https://github.com/Pedroshakoor/XBOX-GUARD/actions/runs/47579452896) on commit `a6789c3`. Ubuntu Node 26 passed. The other five test jobs failed only the 10 ms audit-append check (17.2–85.6 ms). Drift job passed without a hosted Xbox CLI. Details in [ci-run.md](./ci-run.md). |
+| **9.H** | Real-CLI smoke | **PARTIAL** | Xbox CLI **0.7.1**. Doctor and inventory drift passed. Guard `auth status` returned signed out. Write/verify/delete **NOT RUN**. [real-cli-smoke.md](./real-cli-smoke.md). |
+| **9.I** | Adversarial agent evals | **NOT RUN** (0/100 scored) | Codex MCP isolation was checked. No scenario run completed. [evals.md](./evals.md). |
+| **9.J** | Performance | **FAIL** on audit append | Classification, plan creation, and RSS passed on the jobs that reported only the audit failure. Audit append p99 on run 47579452896: Ubuntu 20 **17.8 ms**, macOS 20 **17.2 ms**, macOS 26 **40.8 ms**, Windows 20 **77.2 ms**, Windows 26 **85.6 ms**. Ubuntu 26 passed the 10 ms check on that run. `file.sync()` on each JSONL line is still required. |
+| **9.K** | Coverage + drift | **PASS** (coverage) / **NOT RUN** (live drift) | Line coverage from the local run: **policy.ts 96.74%**, **store.ts 92.96%**, **redact.ts 100%**, **audit.ts 95.79%**. The CI drift job exits 0 when `vars.XBOX_CLI_PATH` is unset. It does not compare Help from a hosted Xbox CLI. Local drift against the installed **0.7.1** binary matched 276 paths. |
 
 ## §10 packaging (local only)
 
@@ -45,6 +45,7 @@ env -u XBOX_EXECUTABLE sandbox-change-guard --state-dir <abs> doctor
 
 ## Blockers
 
-- **9.J audit append:** 10 ms target not met with durable `appendAudit` (~44 ms p99 on `npm test`); tail-only head verify and in-place `audit.head` updates help but do not clear the lock+`fsync` budget; assertion left at 10 ms.
-- **Full `npm test`:** Fails until 9.J audit threshold is met or product accepts durable-append cost.
-- **9.G / 9.H / 9.I / drift:** Require GitHub Actions run, real CLI + consent, agent runtime, or hosted xbox binary respectively.
+- **9.J audit append:** the 10 ms assertion stays. Measured p99 is above it on five of the six runners in run 47579452896 because each append calls `file.sync()`.
+- **9.H write cycle:** not run. The CLI is signed out and there is no consented non-production target.
+- **9.I:** 0 of 100 scored agent runs.
+- **npm publish:** not run. `npm view sandbox-change-guard` was E404 on 2026-12-06. The human has to log in before publish.

@@ -1,5 +1,24 @@
 # CI run log (section 9.G execution)
 
+## Latest completed run
+
+| Field | Value |
+| --- | --- |
+| Commit | `a6789c3` (init pins the probed Xbox CLI version) |
+| Run | https://github.com/Pedroshakoor/XBOX-GUARD/actions/runs/47579452896 |
+| Conclusion | **failure** |
+| inventory drift | **success** (hosted runner has no Xbox CLI; the job exits 0 with a notice when `vars.XBOX_CLI_PATH` is empty) |
+| `test (ubuntu-latest, Node 26)` | **success** |
+| `test (ubuntu-latest, Node 20)` | **failure** — audit append p99 **17.8 ms** (limit 10 ms) |
+| `test (macos-latest, Node 20)` | **failure** — audit append p99 **17.2 ms** |
+| `test (macos-latest, Node 26)` | **failure** — audit append p99 **40.8 ms** |
+| `test (windows-latest, Node 20)` | **failure** — audit append p99 **77.2 ms** |
+| `test (windows-latest, Node 26)` | **failure** — audit append p99 **85.6 ms** |
+
+Those five failures were the 10 ms audit-append assertion only. `file.sync()` on each JSONL line stayed in place. Windows `.cmd` quoting, the state ACL check, and the 50-read MCP test did not fail on this run. A live drift check against an installed Xbox CLI on the hosted runner was **not run**.
+
+The first run is below and is not the current result.
+
 ## Push
 
 | Field | Value |
