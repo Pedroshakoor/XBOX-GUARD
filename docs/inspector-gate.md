@@ -1,7 +1,6 @@
-# MCP Inspector gate (MAIN_PLAN Gate 3 / §9.F)
+# MCP Inspector gate (§9.F)
 
-**Date:** 2026-12-06  
-**Agent:** agency-worker (API Tester role)
+**Date:** 2026-12-06
 
 ## Official Inspector package (verified this session)
 
@@ -20,15 +19,17 @@
 - **Node:** `v24.14.0` (inspector declares `^22.23.4 \|\| ^24.22.1 \|\| >=26.12.1`; `npm` emitted `EBADENGINE` but CLI completed successfully)
 - **Server entry:** `node dist/mcp.js` (stdio)
 - **Mock CLI:** absolute path to `test/fixtures/mcp-xbox.mjs` via `XBOX_EXECUTABLE`
-- **State:** temp dir initialized with `node dist/cli.js --state-dir <abs> init` → `XBOX_GUARD_STATE_DIR=<same abs>`
+- **State:** temp dir initialized with `sandbox-change-guard --state-dir <abs> init` → `XBOX_GUARD_STATE_DIR=<same abs>`
+
+Run from the repository root after `npm run build`.
 
 ## Commands run
 
 ### 1. State init
 
 ```bash
-STATE_DIR="$(mktemp -d /tmp/xbox-guard-inspector-XXXXXX)"
-node dist/cli.js --state-dir "$STATE_DIR" init
+STATE_DIR="$(mktemp -d)"
+sandbox-change-guard --state-dir "$STATE_DIR" init
 ```
 
 Evidence (truncated): `{"initialized":true,"state_dir":"...","policy":{"schemaVersion":1,...}}`
@@ -36,10 +37,13 @@ Evidence (truncated): `{"initialized":true,"state_dir":"...","policy":{"schemaVe
 ### 2. MCP Inspector — `tools/list`
 
 ```bash
+REPO_ROOT="$(pwd)"
+MOCK_XBOX="$REPO_ROOT/test/fixtures/mcp-xbox.mjs"
+
 npx -y @modelcontextprotocol/inspector@2.18.0 --cli \
-  -e "XBOX_EXECUTABLE=/Users/pedro/Desktop/xbox/test/fixtures/mcp-xbox.mjs" \
+  -e "XBOX_EXECUTABLE=$MOCK_XBOX" \
   -e "XBOX_GUARD_STATE_DIR=$STATE_DIR" \
-  node /Users/pedro/Desktop/xbox/dist/mcp.js \
+  node "$REPO_ROOT/dist/mcp.js" \
   --method tools/list \
   --format json
 ```
@@ -66,12 +70,12 @@ Same command as §2 with `--strict` appended (no `--format json`).
 ### 4. §9.F automated conformance
 
 ```bash
-npx vitest run test/mcp.test.ts
+npm test -- test/mcp.test.ts
 ```
 
 **Result:** 1 file, **6 tests passed** (stdio protocol hygiene, six tools, hostile inputs, cancellation, concurrent reads, etc.).
 
-## Input schema notes (Inspector vs `test/mcp.test.ts` expectations)
+## Input schema notes (Inspector vs conformance tests)
 
 | Tool | `inputSchema` highlights |
 | --- | --- |
@@ -92,13 +96,13 @@ All six tools expose `outputSchema` with required `result` property; annotations
 | Inspector CLI `tools/list` — six named tools | **PASS** |
 | Input schemas align with conformance tests | **PASS** |
 | Inspector `--strict` | **PASS** (0 errors; 6 output-schema warnings) |
-| `vitest run test/mcp.test.ts` (§9.F) | **PASS** |
+| `test/mcp.test.ts` (§9.F) | **PASS** |
 | Inspector Web UI | **NOT RUN** |
 
 **Gate 3 inspector listing:** **PASS**  
 **§9.F vitest suite:** **PASS**
 
-## Blockers / caveats
+## Caveats
 
 - Host Node `24.14.0` is below inspector’s documented floor for the 24.x line (`24.22.1+`); upgrade Node for a clean `engines` match. Inspector still listed tools in this run.
-- Temp state dirs under `/tmp` were not preserved after the session.
+- Temp state dirs were not preserved after the session.

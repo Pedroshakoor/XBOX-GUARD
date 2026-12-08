@@ -2,7 +2,8 @@ node_modules/
 dist/
 coverage/
 .DS_Store
-.cursor/skills/
+.cursor/
+MAIN_PLAN.md
 .pack-*/
 *.tgz
 evals/codex-isolated/

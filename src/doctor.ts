@@ -4,7 +4,7 @@ import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCliVersion } from './guard.js';
-import { loadInventory, parsePolicy } from './policy.js';
+import { loadInventory, parsePolicy, shippedInventoryVersions } from './policy.js';
 import { redactText } from './redact.js';
 import { runXbox } from './runner.js';
 import { assertWindowsOwnerOnlyAcl } from './store.js';
@@ -134,7 +134,7 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<Record<str
   const executable = options.executable ?? process.env.XBOX_EXECUTABLE;
   const stateDir = options.stateDir ?? process.env.XBOX_GUARD_STATE_DIR ?? join(homedir(), '.xbox-guard');
   const report: Record<string, unknown> = {
-    cli: { status: 'unconfigured', supportedVersions: [defaultInventory.cliVersion] },
+    cli: { status: 'unconfigured', supportedVersions: shippedInventoryVersions() },
     policy: await policyStatus(stateDir),
     auth: { status: options.includeAuth ? 'unavailable' : 'skipped' },
     context: { status: options.includeContext ? 'skipped' : 'skipped' },
@@ -142,7 +142,7 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<Record<str
   };
   if (!executable) return report;
   if (!(await executableReady(executable))) {
-    report.cli = { status: 'not_found', supportedVersions: [defaultInventory.cliVersion] };
+    report.cli = { status: 'not_found', supportedVersions: shippedInventoryVersions() };
     if (options.includeAuth) report.auth = { status: 'unavailable', reason: 'Xbox CLI is not executable.' };
     if (options.includeContext) report.context = { status: 'unavailable', reason: 'Xbox CLI is not executable.' };
     if (options.checkInventory) report.inventory = { status: 'unavailable', reason: 'Xbox CLI is not executable.' };
@@ -161,7 +161,7 @@ export async function runDoctor(options: DoctorOptions = {}): Promise<Record<str
       status: 'unsupported_or_unavailable',
       version: version ?? null,
       ...(resolved && 'error' in resolved ? { inventoryError: resolved.error } : {}),
-      supportedVersions: [defaultInventory.cliVersion],
+      supportedVersions: shippedInventoryVersions(),
     };
 
   let signedIn: boolean | undefined;

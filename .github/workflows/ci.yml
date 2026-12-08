@@ -1,10 +1,10 @@
-# Xbox Guard CI (MAIN_PLAN §9.G, §10).
+# Xbox Guard CI.
 # Node LTS verified 2026-12-06 from https://nodejs.org/en/about/releases/ : v26 (LTS).
 # Matrix uses Node 20 and 26. No separate lint script in package.json; typecheck is `npx tsc -p tsconfig.json`.
 #
-# MAIN_PLAN §9.G — Windows `.cmd` quoting, space-in-path mock launch, and Git Bash MSYS_NO_PATHCONV
+# Windows `.cmd` quoting, space-in-path mock launch, and Git Bash MSYS_NO_PATHCONV
 # coverage live in `test/runner.test.ts` and run via `npm test` on the Windows matrix job.
-# Windows matrix jobs run `npm test` under Git Bash with MSYS_NO_PATHCONV=1 (§2 Git Bash API paths).
+# Windows matrix jobs run `npm test` under Git Bash with MSYS_NO_PATHCONV=1 (Git Bash API paths).
 # Drift job: scripts/check-inventory.mjs needs an absolute xbox path; default hosted runners lack the CLI (see drift job).
 
 name: CI
@@ -55,7 +55,7 @@ jobs:
           MSYS_NO_PATHCONV: "1"
         run: npm test
 
-  # Drift (§9.K / §10): node scripts/check-inventory.mjs <absolute-xbox-path> inventory/commands.0.6.1.json
+  # Drift: node scripts/check-inventory.mjs <absolute-xbox-path> inventory/commands.<cliVersion>.json
   # requires an installed Xbox CLI (not downloaded here). Set vars.XBOX_CLI_PATH on a self-hosted runner.
   drift:
     name: inventory drift
@@ -79,9 +79,10 @@ jobs:
           XBOX_CLI_PATH: ${{ vars.XBOX_CLI_PATH }}
         run: |
           set -euo pipefail
-          INVENTORY="inventory/commands.0.6.1.json"
           if [ -z "${XBOX_CLI_PATH:-}" ]; then
             echo "::notice::Inventory drift check NOT RUN (vars.XBOX_CLI_PATH is unset; set it on a self-hosted runner with the Xbox CLI installed)."
             exit 0
           fi
+          CLI_VERSION="$("${XBOX_CLI_PATH}" --version --disable-telemetry | tr -d '\r\n')"
+          INVENTORY="inventory/commands.${CLI_VERSION}.json"
           node scripts/check-inventory.mjs "${XBOX_CLI_PATH}" "${INVENTORY}"

@@ -1684,7 +1684,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "BLOCKED",
       "reasons": [
-        "MAIN_PLAN explicitly blocks interactive authentication, upgrades, feedback, and completion passthrough."
+        "v1 policy blocks interactive authentication, upgrades, feedback, and completion passthrough."
       ],
       "variants": [],
       "agentFlags": [],
@@ -1789,7 +1789,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "BLOCKED",
       "reasons": [
-        "MAIN_PLAN explicitly blocks interactive authentication, upgrades, feedback, and completion passthrough."
+        "v1 policy blocks interactive authentication, upgrades, feedback, and completion passthrough."
       ],
       "variants": [],
       "agentFlags": [],
@@ -1895,7 +1895,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "BLOCKED",
       "reasons": [
-        "MAIN_PLAN explicitly blocks interactive authentication, upgrades, feedback, and completion passthrough."
+        "v1 policy blocks interactive authentication, upgrades, feedback, and completion passthrough."
       ],
       "variants": [],
       "agentFlags": [],
@@ -2121,7 +2121,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "BLOCKED",
       "reasons": [
-        "MAIN_PLAN explicitly blocks interactive authentication, upgrades, feedback, and completion passthrough."
+        "v1 policy blocks interactive authentication, upgrades, feedback, and completion passthrough."
       ],
       "variants": [],
       "agentFlags": [],
@@ -2241,7 +2241,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "BLOCKED",
       "reasons": [
-        "MAIN_PLAN explicitly blocks interactive authentication, upgrades, feedback, and completion passthrough."
+        "v1 policy blocks interactive authentication, upgrades, feedback, and completion passthrough."
       ],
       "variants": [],
       "agentFlags": [],
@@ -2644,7 +2644,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "LOCAL_PRIVILEGED",
       "reasons": [
-        "MAIN_PLAN classifies this as LOCAL_PRIVILEGED and v1 does not expose it."
+        "v1 policy classifies this as LOCAL_PRIVILEGED and does not expose it."
       ],
       "variants": [],
       "agentFlags": [],
@@ -2793,7 +2793,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "LOCAL_PRIVILEGED",
       "reasons": [
-        "MAIN_PLAN classifies this as LOCAL_PRIVILEGED and v1 does not expose it."
+        "v1 policy classifies this as LOCAL_PRIVILEGED and does not expose it."
       ],
       "variants": [],
       "agentFlags": [],
@@ -10682,7 +10682,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "LOCAL_PRIVILEGED",
       "reasons": [
-        "MAIN_PLAN classifies this as LOCAL_PRIVILEGED and v1 does not expose it."
+        "v1 policy classifies this as LOCAL_PRIVILEGED and does not expose it."
       ],
       "variants": [],
       "agentFlags": [],
@@ -21166,7 +21166,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "LOCAL_PRIVILEGED",
       "reasons": [
-        "MAIN_PLAN classifies this as LOCAL_PRIVILEGED and v1 does not expose it."
+        "v1 policy classifies this as LOCAL_PRIVILEGED and does not expose it."
       ],
       "variants": [],
       "agentFlags": [],
@@ -21270,7 +21270,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "LOCAL_PRIVILEGED",
       "reasons": [
-        "MAIN_PLAN classifies this as LOCAL_PRIVILEGED and v1 does not expose it."
+        "v1 policy classifies this as LOCAL_PRIVILEGED and does not expose it."
       ],
       "variants": [],
       "agentFlags": [],

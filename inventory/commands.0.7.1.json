@@ -876,7 +876,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "BLOCKED",
       "reasons": [
-        "MAIN_PLAN explicitly blocks interactive authentication, upgrades, feedback, and completion passthrough."
+        "v1 policy blocks interactive authentication, upgrades, feedback, and completion passthrough."
       ],
       "variants": [],
       "agentFlags": [],
@@ -963,7 +963,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "BLOCKED",
       "reasons": [
-        "MAIN_PLAN explicitly blocks interactive authentication, upgrades, feedback, and completion passthrough."
+        "v1 policy blocks interactive authentication, upgrades, feedback, and completion passthrough."
       ],
       "variants": [],
       "agentFlags": [],
@@ -1051,7 +1051,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "BLOCKED",
       "reasons": [
-        "MAIN_PLAN explicitly blocks interactive authentication, upgrades, feedback, and completion passthrough."
+        "v1 policy blocks interactive authentication, upgrades, feedback, and completion passthrough."
       ],
       "variants": [],
       "agentFlags": [],
@@ -1241,7 +1241,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "BLOCKED",
       "reasons": [
-        "MAIN_PLAN explicitly blocks interactive authentication, upgrades, feedback, and completion passthrough."
+        "v1 policy blocks interactive authentication, upgrades, feedback, and completion passthrough."
       ],
       "variants": [],
       "agentFlags": [],
@@ -1343,7 +1343,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "BLOCKED",
       "reasons": [
-        "MAIN_PLAN explicitly blocks interactive authentication, upgrades, feedback, and completion passthrough."
+        "v1 policy blocks interactive authentication, upgrades, feedback, and completion passthrough."
       ],
       "variants": [],
       "agentFlags": [],
@@ -1463,7 +1463,7 @@
       "ceiling": "READ",
       "evidenceTier": "READ",
       "reasons": [
-        "MAIN_PLAN §2: xbox auth status --output json-compact exits 0 with {\"signedIn\":false} when signed out; nonzero means it could not check.",
+        "Official CLI docs: xbox auth status --output json-compact exits 0 with {\"signedIn\":false} when signed out; nonzero means it could not check.",
         "Read-only auth posture check; no title or seller targeting required."
       ],
       "variants": [],
@@ -1473,8 +1473,8 @@
       "nativeConfirmation": {
         "mode": "none",
         "options": [],
-        "reason": "MAIN_PLAN §2 documents a read-only JSON status check with no confirmation behavior.",
-        "evidence": "MAIN_PLAN §2"
+        "reason": "Official CLI docs document a read-only JSON status check with no confirmation behavior.",
+        "evidence": "xbox CLI agent documentation"
       },
       "verifyRead": {
         "path": null,
@@ -1747,7 +1747,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "LOCAL_PRIVILEGED",
       "reasons": [
-        "MAIN_PLAN classifies this as LOCAL_PRIVILEGED and v1 does not expose it."
+        "v1 policy classifies this as LOCAL_PRIVILEGED and does not expose it."
       ],
       "variants": [],
       "agentFlags": [],
@@ -1896,7 +1896,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "LOCAL_PRIVILEGED",
       "reasons": [
-        "MAIN_PLAN classifies this as LOCAL_PRIVILEGED and v1 does not expose it."
+        "v1 policy classifies this as LOCAL_PRIVILEGED and does not expose it."
       ],
       "variants": [],
       "agentFlags": [],
@@ -7781,7 +7781,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "LOCAL_PRIVILEGED",
       "reasons": [
-        "MAIN_PLAN classifies this as LOCAL_PRIVILEGED and v1 does not expose it."
+        "v1 policy classifies this as LOCAL_PRIVILEGED and does not expose it."
       ],
       "variants": [],
       "agentFlags": [],
@@ -15039,7 +15039,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "LOCAL_PRIVILEGED",
       "reasons": [
-        "MAIN_PLAN classifies this as LOCAL_PRIVILEGED and v1 does not expose it."
+        "v1 policy classifies this as LOCAL_PRIVILEGED and does not expose it."
       ],
       "variants": [],
       "agentFlags": [],
@@ -15139,7 +15139,7 @@
       "ceiling": "BLOCKED",
       "evidenceTier": "LOCAL_PRIVILEGED",
       "reasons": [
-        "MAIN_PLAN classifies this as LOCAL_PRIVILEGED and v1 does not expose it."
+        "v1 policy classifies this as LOCAL_PRIVILEGED and does not expose it."
       ],
       "variants": [],
       "agentFlags": [],

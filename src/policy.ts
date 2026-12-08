@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 export type Tier =
@@ -179,6 +179,14 @@ export function parsePolicy(raw: unknown): Policy {
 
 function commandInventoryExists(cliVersion: string): boolean {
   return existsSync(fileURLToPath(new URL(`../inventory/commands.${cliVersion}.json`, import.meta.url)));
+}
+
+export function shippedInventoryVersions(): string[] {
+  const names = readdirSync(fileURLToPath(new URL('../inventory/', import.meta.url)));
+  return names
+    .map((name) => /^commands\.(.+)\.json$/.exec(name)?.[1])
+    .filter((version): version is string => Boolean(version))
+    .sort();
 }
 
 export function inventoryVersionMismatchMessage(cliVersion: string): string {

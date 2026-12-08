@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { createPlan, initStateDir, canonicalArgvHash, readKey, readPlan, verifyApproval, writePlan } from '../src/store.js';
 import { appendAudit } from '../src/audit.js';
 import { runCli } from '../src/cli.js';
+import { runDoctor } from '../src/doctor.js';
 import { installMockExecutable } from './mock-executable.js';
 
 const roots: string[] = [];
@@ -196,6 +197,13 @@ sys.exit(os.waitstatus_to_exitcode(status))
     expect(await runCli(['--state-dir', stateDir, '--xbox', executable, 'init'], io.output)).toBe(1);
     expect(io.stderr()).toMatch(/version mismatch/i);
     expect(existsSync(join(stateDir, 'policy.json'))).toBe(false);
+  });
+
+  it('exposes every shipped inventory version from doctor', async () => {
+    const report = await runDoctor({});
+    expect((report.cli as { supportedVersions: string[] }).supportedVersions).toEqual(
+      expect.arrayContaining(['0.6.1', '0.7.1']),
+    );
   });
 
   it('fails closed on doctor when Xbox CLI is not configured', async () => {

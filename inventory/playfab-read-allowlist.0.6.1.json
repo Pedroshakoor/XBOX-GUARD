@@ -118,7 +118,7 @@
       "knownIssues": "https://docs.xbox.com/tools/xbox-cli/known-issues.md"
     }
   },
-  "selectionRule": "Only exact reviewed paths are READ. Require exact operation ID, Help-confirmed read verb, CLI-supported credentials, explicit title target, and omitted request body. Search is excluded by MAIN_PLAN despite the CLI docs classifying it as read-only.",
+  "selectionRule": "Only exact reviewed paths are READ. Require exact operation ID, Help-confirmed read verb, CLI-supported credentials, explicit title target, and omitted request body. Search is excluded by v1 policy despite the CLI docs classifying it as read-only.",
   "operations": [
     {
       "path": "/Admin/GetTitleData",

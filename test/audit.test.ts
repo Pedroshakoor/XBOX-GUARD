@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { chmod, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -116,6 +116,17 @@ describe('authenticated audit chain', () => {
     expect(await verifyAudit(dir)).toMatchObject({ valid: true, entries: 2, last_hash: secondHash });
     const tail = await tailAudit(dir, 5);
     expect(tail.map((entry) => entry.event)).toEqual(['plan_created', 'execution_dispatched']);
+  });
+
+  it('re-verifies the authenticated tail after module reload and on long active segments', async () => {
+    const dir = await makeState();
+    const padding = 'p'.repeat(70_000);
+    await appendAuditLocked(dir, { event: 'plan_created', plan_id: 'a'.repeat(32), tier: 'READ', padding });
+    await appendAuditLocked(dir, { event: 'warm_cache', plan_id: 'c'.repeat(32), tier: 'READ' });
+    vi.resetModules();
+    const { appendAuditLocked: appendFresh } = await import('../src/audit.js');
+    await appendFresh(dir, { event: 'execution_dispatched', plan_id: 'b'.repeat(32), tier: 'READ' });
+    expect(await verifyAudit(dir)).toMatchObject({ valid: true, entries: 3 });
   });
 
   it('rotates the active audit segment when the authenticated head nears the size limit', async () => {

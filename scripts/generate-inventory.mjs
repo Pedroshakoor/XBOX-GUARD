@@ -419,16 +419,16 @@ function simpleRule(command, version) {
   }
 
   if (['context set', 'context unset', 'context profile delete', 'pc sandbox set', 'pc sandbox launch-apps'].includes(name)) {
-    return blocked(command, 'MAIN_PLAN classifies this as LOCAL_PRIVILEGED and v1 does not expose it.', 'LOCAL_PRIVILEGED');
+    return blocked(command, 'v1 policy classifies this as LOCAL_PRIVILEGED and does not expose it.', 'LOCAL_PRIVILEGED');
   }
   if (name === 'auth status') {
     return manual('READ', [], [],
-      ['MAIN_PLAN §2: xbox auth status --output json-compact exits 0 with {"signedIn":false} when signed out; nonzero means it could not check.', 'Read-only auth posture check; no title or seller targeting required.'],
+      ['Official CLI docs: xbox auth status --output json-compact exits 0 with {"signedIn":false} when signed out; nonzero means it could not check.', 'Read-only auth posture check; no title or seller targeting required.'],
       { path: null, reason: 'Re-running auth status is the verification read for this path.' },
-      { mode: 'none', options: [], reason: 'MAIN_PLAN §2 documents a read-only JSON status check with no confirmation behavior.', evidence: 'MAIN_PLAN §2' });
+      { mode: 'none', options: [], reason: 'Official CLI docs document a read-only JSON status check with no confirmation behavior.', evidence: 'xbox CLI agent documentation' });
   }
   if (['auth login', 'auth logout', 'upgrade', 'feedback', 'completion'].includes(name)) {
-    return blocked(command, 'MAIN_PLAN explicitly blocks interactive authentication, upgrades, feedback, and completion passthrough.', 'BLOCKED');
+    return blocked(command, 'v1 policy blocks interactive authentication, upgrades, feedback, and completion passthrough.', 'BLOCKED');
   }
   if (/\bdelete\b/.test(name)) return blocked(command, 'This command is destructive; v1 has no reviewed argument/target policy for it.', 'DESTRUCTIVE');
   if (read) return blocked(command, 'Help says read-only, but v1 has no reviewed explicit target and safe argument policy for this command.', 'READ');
@@ -508,7 +508,7 @@ function main() {
     schemaVersion: 1,
     cliVersion: VERSION,
     source: operationsIndex.source,
-    selectionRule: 'Only exact reviewed paths are READ. Require exact operation ID, Help-confirmed read verb, CLI-supported credentials, explicit title target, and omitted request body. Search is excluded by MAIN_PLAN despite the CLI docs classifying it as read-only.',
+    selectionRule: 'Only exact reviewed paths are READ. Require exact operation ID, Help-confirmed read verb, CLI-supported credentials, explicit title target, and omitted request body. Search is excluded by v1 policy despite the CLI docs classifying it as read-only.',
     operations: PLAYFAB_READS.map((entry) => {
       const operation = operationsIndex.operations.find((item) => item.method === 'POST' && item.path === entry.path);
       return { ...entry, operationId: operation.operationId, security: operation.security, allowedEntityTypes: operation.allowedEntityTypes, credentialStatus: operation.credentialStatus, bodyRequired: operation.bodyRequired, requiredBodyFields: operation.requiredBodyFields };

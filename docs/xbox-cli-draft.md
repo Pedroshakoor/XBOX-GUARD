@@ -1,6 +1,6 @@
 # Draft for github.com/xbox/cli
 
-**Do not post this.** MAIN_PLAN §10 asks for a draft the human can send. It is not an issue, a discussion, or a comment on the Xbox CLI repository.
+**Do not post this.** Draft feedback for the upstream Xbox CLI team. It is not an issue, a discussion, or a comment on the Xbox CLI repository until a maintainer chooses to file one.
 
 Observed against Xbox CLI **0.7.1** Help as inventoried in `inventory/commands.0.7.1.json` on 2026-12-06.
 

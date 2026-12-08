@@ -84,7 +84,7 @@ The first run is below and is not the current result.
 ### `test (ubuntu-latest, Node 26)` — Test
 
 ```
-FAIL test/performance.test.ts > MAIN_PLAN §9.J performance > appends an audit event in under 10 ms (p99 over 50 iterations)
+FAIL test/performance.test.ts > performance > appends an audit event in under 10 ms (p99 over 50 iterations)
 AssertionError: expected 10.997124999999983 to be less than 10
  ❯ test/performance.test.ts:84:17
 ```
@@ -118,7 +118,7 @@ AssertionError: expected { exitCode: null, stdout: '', … } to match object { e
 
 ## Section 9.G matrix — NOT RUN (no in-repo fixtures / workflow scope)
 
-Per comments in `.github/workflows/ci.yml` and MAIN_PLAN §9.G:
+Per comments in `.github/workflows/ci.yml`:
 
 | Case | Status |
 | --- | --- |
@@ -126,7 +126,7 @@ Per comments in `.github/workflows/ci.yml` and MAIN_PLAN §9.G:
 | Checkout or tests from a path containing spaces | **NOT RUN** (not implemented in workflow) |
 | Drift against installed Xbox CLI on hosted runners | **NOT RUN** (requires self-hosted runner + `XBOX_CLI_PATH`) |
 
-## Section 9.G / §10 CI evidence
+## CI evidence
 
 - **Matrix executed on GitHub:** Windows, macOS, Linux × Node 20 and 26 — **yes** (all jobs started).
 - **MSYS_NO_PATHCONV on Windows Git Bash:** **yes** (Windows jobs ran `npm test` under `shell: bash` with `MSYS_NO_PATHCONV=1`).
