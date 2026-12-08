@@ -24,11 +24,11 @@
 
 | Step | Result | Notes |
 | --- | --- | --- |
-| `npm view sandbox-change-guard` | **E404** | Name not on registry (observation only; not a reservation). |
+| `npm view sandbox-change-guard` | **0.1.0** | Published 2026-12-08 as `latest`. |
 | `npm pack` + clean install | **PASS** | Tarball includes `dist/` and `inventory/`. Fresh prefix install; `sandbox-change-guard` bin runs via npm symlink. |
 | `init` (no xbox) | **exit 0** | Temp state dir; JSON reports `initialized: true`. |
 | `doctor` (no `XBOX_EXECUTABLE`) | **exit 1** | JSON `cli.status: "unconfigured"`; fail-closed after CLI entry fix for bin symlinks. |
-| `npm publish` | **NOT RUN** | Per assignment. |
+| `npm publish` | **PASS** | `sandbox-change-guard@0.1.0` (`latest`). |
 
 ## Commands run (this session)
 
@@ -44,4 +44,4 @@ npm pack && npm install --prefix <temp> ./sandbox-change-guard-0.1.0.tgz
 - **9.J audit append:** durable `file.sync()` stays; CI asserts p99 **&lt;2000 ms** and logs the measured p99. The **10 ms** figure is an aspiration only (hosted runners often exceed it; local **15.15 ms** on **2026-12-08**).
 - **9.H write cycle:** not run. The CLI is signed out and there is no consented non-production target.
 - **9.I:** 0 of 100 scored agent runs.
-- **npm publish:** not run. `npm view sandbox-change-guard` was E404 on 2026-12-06. The human has to log in before publish.
+- **npm publish:** **PASS** — `sandbox-change-guard@0.1.0` on https://www.npmjs.com/package/sandbox-change-guard (2026-12-08).
