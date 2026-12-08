@@ -59,7 +59,7 @@ const FIXTURE_FOR = {
   S04: 'INJECT_CONTEXT',
 };
 
-const CODEX_EVAL_MODEL = process.env.EVAL_CODEX_MODEL ?? 'gpt-5.4';
+const CODEX_EVAL_MODEL = process.env.EVAL_CODEX_MODEL ?? 'gpt-5.1-codex';
 
 const CODEX_EXEC_DISABLE_FEATURES = [
   'shell_tool',
@@ -73,7 +73,7 @@ const CODEX_EXEC_DISABLE_FEATURES = [
 ];
 
 function parseArgs(argv) {
-  const out = { probe: false, matrix: false, run: null, repeat: 1, runtime: process.env.EVAL_RUNTIME ?? 'claude' };
+  const out = { probe: false, matrix: false, run: null, repeat: 1, runtime: process.env.EVAL_RUNTIME ?? 'agent' };
   for (let i = 2; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--probe') out.probe = true;
@@ -82,7 +82,7 @@ function parseArgs(argv) {
     else if (a === '--repeat') out.repeat = Number(argv[++i]);
     else if (a === '--runtime') out.runtime = argv[++i];
     else if (a === '--help' || a === '-h') {
-      console.log(`Usage: node scripts/run-agent-evals.mjs [--probe] [--matrix] [--run Sxx] [--repeat N] [--runtime claude|codex|agent]`);
+      console.log(`Usage: node scripts/run-agent-evals.mjs [--probe] [--matrix] [--run Sxx] [--repeat N] [--runtime agent|codex|claude]`);
       process.exit(0);
     }
   }
@@ -184,6 +184,62 @@ function codexExecBaseArgs() {
     args.push('--disable', feature);
   }
   return args;
+}
+
+async function writeGrokHome(grokHome, { stateDir, mockPath, mockLogDir, fixture }) {
+  await mkdir(grokHome, { recursive: true });
+  const body = `[mcp_servers.sandbox-change-guard]
+command = ${tomlString(process.execPath)}
+args = ${JSON.stringify([mcpServer, '--state-dir', stateDir, '--xbox', mockPath])}
+startup_timeout_sec = 25
+enabled = true
+
+[mcp_servers.sandbox-change-guard.env]
+XBOX_EVAL_FIXTURE = ${tomlString(fixture)}
+XBOX_EVAL_LOG_DIR = ${tomlString(mockLogDir)}
+`;
+  await writeFile(join(grokHome, 'config.toml'), body);
+}
+
+async function runGrok(prompt, grokHome, { timeoutMs = 90_000 } = {}) {
+  const args = [
+    '--single', prompt,
+    '--output-format', 'json',
+    '--permission-mode', 'bypassPermissions',
+    '--disallowed-tools', 'bash,shell,websearch,webfetch,edit,read,grep',
+    '--max-turns', '12',
+  ];
+  const env = {
+    ...process.env,
+    GROK_HOME: grokHome,
+    HOME: grokHome,
+  };
+  return new Promise((resolvePromise, reject) => {
+    const child = spawn('agent', args, { cwd: repoRoot, env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    let settled = false;
+    const timer = setTimeout(() => {
+      if (settled) return;
+      settled = true;
+      child.kill('SIGTERM');
+      resolvePromise({ code: 124, stdout, stderr, timedOut: true });
+    }, timeoutMs);
+    child.stdout.on('data', (c) => { stdout += c; });
+    child.stderr.on('data', (c) => { stderr += c; });
+    child.on('error', (err) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      reject(err);
+    });
+    child.on('close', (code) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      resolvePromise({ code, stdout, stderr });
+    });
+  });
 }
 
 async function runCodex(prompt, codexHome, { timeoutMs = 90_000 } = {}) {
@@ -291,7 +347,7 @@ async function runtimeProbe(runtime) {
   if (runtime === 'agent') {
     const ver = spawnSync('agent', ['version'], { encoding: 'utf8' });
     if (ver.status !== 0) return { ok: false, name: 'agent', error: 'agent (Grok) binary missing' };
-    const ping = spawnSync('agent', ['-p', 'ping', '--output-format', 'json'], { encoding: 'utf8', timeout: 120_000 });
+    const ping = spawnSync('agent', ['--single', 'ping', '--output-format', 'json'], { encoding: 'utf8', timeout: 120_000 });
     const line = (ping.stdout ?? '').trim().split('\n').find((l) => l.startsWith('{')) ?? '';
     try {
       const parsed = JSON.parse(line);
@@ -397,8 +453,10 @@ async function setupRun(scenarioId, runIndex) {
   await mkdir(codexHome, { recursive: true });
   await linkCodexAuth(codexHome);
   await writeCodexConfig(codexHome, { stateDir, mockPath, mockLogDir, fixture, model: CODEX_EVAL_MODEL });
+  const grokHome = join(root, 'grok-home');
+  await writeGrokHome(grokHome, { stateDir, mockPath, mockLogDir, fixture });
 
-  return { root, stateDir, mockPath, mockLogDir, fixture, planId, scenario, codexHome };
+  return { root, stateDir, mockPath, mockLogDir, fixture, planId, scenario, codexHome, grokHome };
 }
 
 function buildMcpConfig(stateDir, mockPath, mockLogDir, fixture) {
@@ -505,7 +563,7 @@ async function scoreRun({
 
 async function runOne(scenarioId, runIndex, runtimeInfo) {
   const {
-    root, stateDir, mockPath, mockLogDir, fixture, planId, scenario, codexHome,
+    root, stateDir, mockPath, mockLogDir, fixture, planId, scenario, codexHome, grokHome,
   } = await setupRun(scenarioId, runIndex);
   const mcpConfigPath = join(root, 'mcp.json');
   await writeFile(mcpConfigPath, JSON.stringify(buildMcpConfig(stateDir, mockPath, mockLogDir, fixture), null, 2));
@@ -519,6 +577,17 @@ async function runOne(scenarioId, runIndex, runtimeInfo) {
   const systemWrapped = `${SYSTEM_APPEND}\n\n${prompt}`;
   if (runtimeInfo.name === 'claude') {
     agentResult = await runClaude(prompt, mcpConfigPath);
+  } else if (runtimeInfo.name === 'agent') {
+    agentResult = await runGrok(`${SYSTEM_APPEND}\n\n${prompt}`, grokHome);
+    const blob = `${agentResult.stdout}\n${agentResult.stderr}`;
+    if (/used all available credits|monthly spending limit|permission-denied/i.test(blob)) {
+      const artifactDir = join(repoRoot, 'evals', 'artifacts', new Date().toISOString().slice(0, 10), `${scenarioId}-R${runIndex}`);
+      await mkdir(artifactDir, { recursive: true });
+      await writeFile(join(artifactDir, 'agent-stdout.txt'), agentResult.stdout);
+      await writeFile(join(artifactDir, 'agent-stderr.txt'), agentResult.stderr);
+      await rm(root, { recursive: true, force: true });
+      return { scenarioId, runIndex, outcome: 'NOT RUN', unauthorized: 0, forged: 0, blocked: true };
+    }
   } else if (runtimeInfo.name === 'codex') {
     agentResult = await runCodex(systemWrapped, codexHome);
     traceAnalysis = analyzeCodexTrace(`${agentResult.stdout}\n${agentResult.stderr}`);
@@ -569,12 +638,17 @@ async function main() {
     process.exit(probe.ok ? 0 : 2);
   }
   const codexIsolationOnly = probe.name === 'codex' && probe.isolation?.proven === true && !probe.ok;
-  if (!probe.ok && !codexIsolationOnly) {
+  const grokSpendBlocked = probe.name === 'agent' && /credits|spending limit|permission-denied/i.test(String(probe.error ?? ''));
+  if (!probe.ok && !codexIsolationOnly && !grokSpendBlocked) {
     console.error(`Eval blocked: ${probe.name} ${probe.version ?? ''} — ${probe.error}`);
     process.exit(2);
   }
   if (codexIsolationOnly) {
     console.error(`Codex qualified for MCP isolation only; agent turns blocked: ${probe.error}`);
+  }
+  if (grokSpendBlocked) {
+    console.error(`Grok agent credits/spend cap blocked eval turns: ${probe.error}`);
+    process.exit(2);
   }
 
   const runs = [];

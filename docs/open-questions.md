@@ -8,7 +8,7 @@
 
 ## Agent evals and release
 
-3. **Adversarial agent evals:** **0 / 100** matrix cells scored. Harness and protocol exist; external agent runtimes were blocked or incomplete on the probe host. See [evals.md](./evals.md).
+3. **Adversarial agent evals:** **0 / 100** matrix cells scored. Grok CLI 403 (team credits/spend). Codex ChatGPT catalog has no usable model. Harness `--runtime agent` / `--runtime codex` ready. See [evals.md](./evals.md).
 
 4. **npm publish:** **`sandbox-change-guard@0.1.0`** is on the public registry (`latest`) as of 2026-12-08. Placeholder `0.0.0-stage` was the first-publish staging artifact.
 
