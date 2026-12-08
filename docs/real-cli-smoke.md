@@ -42,15 +42,15 @@ Run from the repository root after `npm run build`. After `init`, **policy `cliV
 
 ## Auth and target posture
 
-- **Authentication:** **Signed out** (guard read payload and prior doctor).
-- **2026-12-08 direct CLI:** `xbox auth status --output json-compact --no-input` returned JSON including `"signedIn":false` and `"error":"Could not get access to the shared lock file."` with **exit 1**. Writes remain **NOT RUN**.
-- **`xbox auth login`:** **NOT RUN**
+- **Authentication (2026-12-08):** Entra sign-in completed. Guard `doctor --include-auth` reports **`signed_in`**. Direct `xbox auth status` reports `"signedIn":true`.
+- **Partner Center:** `xbox seller list` returned **HTTP 403** — no Partner Center seller is attached to this account. Saved context has null seller/title/sandbox/PlayFab title.
+- **Writes:** **NOT RUN** — no consented non-production title/sandbox exists on this account.
 
 ## Blockers (summary)
 
-1. **Title-scoped READ** while signed out: other READ tiers still need pinned seller/title/sandbox and sign-in for service data.
-2. **Write cycle:** **NOT RUN** (unchanged).
+1. **Partner Center 403:** this Entra account has no seller/title. Title-scoped READs and writes cannot run.
+2. **Write cycle:** **NOT RUN**.
 
 ## Overall gate
 
-**PARTIAL PASS** (unchanged for writes) — inventory drift **PASS**; guard **READ** via `auth status` **PASS** on **0.7.1** while signed out; doctor and title-scoped reads not re-run this pass; writes **NOT RUN**.
+**PARTIAL PASS** — CLI **0.7.1** available; guard doctor **signed_in**; `seller list` **403**; writes **NOT RUN**.
