@@ -26,12 +26,11 @@ Run from the repository root after `npm run build`. After `init`, **policy `cliV
 
 | Requirement | Result | Commands run | Notes |
 | --- | --- | --- | --- |
-| **xbox_doctor** against real CLI | **NOT RE-RUN** | — | Prior run (same day) **PASS** on 0.7.1: signed out, inventory `matches` (276 paths). |
-| **Inventory drift** vs installed CLI | **PASS** | `node scripts/check-inventory.mjs "$XBOX_EXECUTABLE" inventory/commands.0.7.1.json` (exit 0) | `Inventory matches xbox 0.7.1 (276 command paths).` |
-| **READ calls** (via guard) | **PASS** | `XboxGuard.create` + `read(['auth','status'])` | Guard loaded `commands.0.7.1.json` (`auth status` tier **READ**). **exit 0**; `untrusted_data`: `{"signedIn":false}` (signed out). |
-| **READ calls** (direct CLI, read-only) | **NOT RE-RUN** | — | Prior direct `xbox auth status --output json-compact --no-input` returned `{"signedIn":false}`. |
-| **Guarded write / verify / delete** | **NOT RUN** | — | Signed out; zero allowlists; no human write consent. |
-| **Record CLI version** | **PASS** | `xbox --version` | **0.7.1** |
+| **xbox_doctor** against real CLI | **PASS** | MCP `xbox_doctor` (`includeAuth`, `includeContext`, `checkInventory`) | CLI **0.7.1** available; **signed_in**; inventory **matches** (276 paths). |
+| **Inventory drift** vs installed CLI | **PASS** | doctor inventory check | `Inventory matches xbox 0.7.1 (276 command paths).` |
+| **READ calls** (via guard) | **PASS** | `xbox_read` `auth status`, `seller list`, `playtest list`, `playtest get` | Signed in; seller **97908180**; store **9P4CLTT00MK9**. |
+| **Guarded write / verify / delete** | **PASS** | `xbox_plan` + TTY `approve` + `xbox_execute` | Create then delete of playtest **XBG Pedro playtest 1208**. See write cycle below. |
+| **Record CLI version** | **PASS** | `xbox --version` / doctor | **0.7.1** |
 
 ### Guard READ attempt (detail)
 
@@ -42,15 +41,23 @@ Run from the repository root after `npm run build`. After `init`, **policy `cliV
 
 ## Auth and target posture
 
-- **Authentication (2026-12-08):** Entra sign-in completed. Guard `doctor --include-auth` reports **`signed_in`**. Direct `xbox auth status` reports `"signedIn":true`.
-- **Partner Center:** `xbox seller list` returned **HTTP 403** — no Partner Center seller is attached to this account. Saved context has null seller/title/sandbox/PlayFab title.
-- **Writes:** **NOT RUN** — no consented non-production title/sandbox exists on this account.
+- **Authentication (2026-12-08):** Guard `doctor --include-auth` reports **`signed_in`**.
+- **Partner Center:** `seller list` returned seller id **97908180**. Unpublished GDK store id **9P4CLTT00MK9** (name **XBG Smoke Pedro 1208**) was used as the write target. Local policy `allowedSellers` / `allowedStoreIds` pinned those ids. No development sandbox was created (`sandbox create` cannot be undone).
+- **Playtest UUID policy:** Xbox returned playtest id `32cca92c-d072-49be-57dc-08df54e913a6` (hex `8-4-4-4-12`, variant nibble outside RFC 4122 `[89ab]`). Guard UUID check was updated to accept that shape so `playtest get` / `playtest delete` can pin the id.
 
-## Blockers (summary)
+## Guarded write cycle (2026-12-08)
 
-1. **Partner Center 403:** this Entra account has no seller/title. Title-scoped READs and writes cannot run.
-2. **Write cycle:** **NOT RUN**.
+| Step | Result |
+| --- | --- |
+| `xbox_plan` `playtest create --seller-id 97908180 --store-id 9P4CLTT00MK9 --name "XBG Pedro playtest 1208" --start 2026-12-08 --duration 1d` | **PROPOSED**, tier **WRITE_PROD** (no sandbox flag on this command). Agent argv had no `--confirm`. |
+| Human `sandbox-change-guard approve` | **APPROVED** |
+| `xbox_execute` | **SUCCEEDED** — playtest id `32cca92c-d072-49be-57dc-08df54e913a6`, status **Draft** |
+| `xbox_read` `playtest list` / `playtest get` | **PASS** — same id and name |
+| `xbox_plan` `playtest delete <id> --seller-id … --store-id …` | **PROPOSED**, tier **DESTRUCTIVE** |
+| Human `approve` | **APPROVED** |
+| `xbox_execute` | **SUCCEEDED** — `{"status":"Deleted"}` |
+| `xbox_read` `playtest list` | **PASS** — `{"playtests":[]}` |
 
 ## Overall gate
 
-**PARTIAL PASS** — CLI **0.7.1** available; guard doctor **signed_in**; `seller list` **403**; writes **NOT RUN**.
+**PASS** — CLI **0.7.1**; doctor **signed_in**; inventory matches; guarded create/verify/delete completed on a disposable playtest. `playtest create` remains **WRITE_PROD** because the inventoried command has no sandbox selector.

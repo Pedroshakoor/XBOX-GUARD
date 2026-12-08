@@ -2,7 +2,7 @@
 
 ## Real-CLI and runtime
 
-1. **Disposable target:** CLI **0.7.1** is signed in (2026-12-08). `xbox seller list` returned **HTTP 403** (no Partner Center seller). No throwaway non-production title/sandbox exists on this account. Real writes stay **NOT RUN**.
+1. **Disposable target:** CLI **0.7.1** write smoke **PASS** (2026-12-08) on seller **97908180** / store **9P4CLTT00MK9**. No development sandbox was created (`sandbox create` is irreversible). `playtest create` still has no sandbox flag, so that write is classified **WRITE_PROD**.
 
 2. **`playtest create` sandbox scope:** The shipped **0.7.1** inventory lists seller, store, and title selectors for `playtest create` and **no sandbox flag**. Non-production playtest writes cannot be scoped from that command alone. See [xbox-cli-draft.md](./xbox-cli-draft.md).
 

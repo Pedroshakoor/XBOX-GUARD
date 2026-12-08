@@ -170,6 +170,9 @@ describe('core classification', () => {
     expectAllowed(publish, 'WRITE_PROD');
     expect(publish.addNativeConfirm).toBe(true);
     expectAllowed(classifyArgs(['playtest', 'delete', '550e8400-e29b-41d4-a716-446655440000', '--seller-id', 'seller-1', '--store-id', '9N0000000000']), 'DESTRUCTIVE');
+    const xboxIssuedId = '32cca92c-d072-49be-57dc-08df54e913a6';
+    expectAllowed(classifyArgs(['playtest', 'get', xboxIssuedId, '--seller-id', 'seller-1', '--store-id', '9N0000000000']), 'READ');
+    expectAllowed(classifyArgs(['playtest', 'delete', xboxIssuedId, '--seller-id', 'seller-1', '--store-id', '9N0000000000']), 'DESTRUCTIVE');
   });
 
   it('requires explicit PlayFab title and title-data key', () => {
